@@ -14,7 +14,7 @@
 
 // Keep the module separate from the useful-link controls on this entry point.
 import('./comercial/catalogo-security.js?v=1')
- .then(() => import('./comercial/orcamento-uvi.js?v=20261123-security'))
+ .then(() => import('./comercial/orcamento-uvi.js?v=20261128-ordem'))
  .catch(error => {
  console.error('Falha ao carregar o Orçamento Comercial da U.V.I.', error);
 });

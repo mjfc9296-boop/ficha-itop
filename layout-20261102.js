@@ -61,7 +61,7 @@
  financeLink.href = 'https://financeiro.fluxoeficiente.com/';
  financeLink.target = '_blank';
  financeLink.rel = 'noopener';
- financeLink.setAttribute('aria-label', '16 Fluxo Eficiente');
+ financeLink.setAttribute('aria-label', '17 Inova Blocos — Fluxo Eficiente');
  financeLink.hidden = true;
  financeLink.style.cssText = 'position:relative;width:100%;border-radius:9px;background:#050505';
 
@@ -73,7 +73,7 @@
  financeCover.style.cssText = 'display:block;width:100%;height:auto;border-radius:inherit';
 
  const financeNumber = document.createElement('span');
- financeNumber.textContent = '16';
+ financeNumber.textContent = '17';
  financeNumber.setAttribute('aria-hidden', 'true');
  financeNumber.style.cssText = 'position:absolute;top:5px;left:5px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;color:#111;font-size:13px;font-weight:800;line-height:1';
  financeLink.append(financeCover, financeNumber);
@@ -105,12 +105,12 @@
  inovaTab.className = 'nav-tab';
  inovaTab.hidden = true;
  inovaTab.dataset.module = 'inova-blocos';
- inovaTab.setAttribute('aria-label', '17 Inova Blocos — Painel');
+ inovaTab.setAttribute('aria-label', '18 Inova Blocos — Testes');
  inovaTab.setAttribute('aria-controls', 'inova-blocos');
- inovaTab.innerHTML = '<img alt="" class="itop-tab-art" src="capas/menu-bronze-inova-blocos.webp"><span class="step-ball" aria-hidden="true">17</span><span class="itop-nav-label">Inova Blocos</span>';
+ inovaTab.innerHTML = '<img alt="" class="itop-tab-art" src="capas/menu-bronze-inova-blocos.webp"><span class="step-ball" aria-hidden="true">18</span><span class="itop-nav-label">Inova Blocos — Testes</span>';
  const inovaCoverLabel = document.createElement('span');
  inovaCoverLabel.className = 'itop-inova-cover-label';
- inovaCoverLabel.textContent = 'Painel';
+ inovaCoverLabel.textContent = 'Testes';
  inovaCoverLabel.setAttribute('aria-hidden', 'true');
  inovaTab.append(inovaCoverLabel);
  const moduleList = menu.querySelector('.nav-tabs');
@@ -885,7 +885,7 @@
    });
    erp.open();
   } catch {
-   if (check === inovaAccessCheck) archiveStatus.textContent = 'Não foi possível abrir a Gestão Empresarial. Abra o módulo 17 novamente.';
+   if (check === inovaAccessCheck) archiveStatus.textContent = 'Não foi possível abrir a Gestão Empresarial. Abra o módulo 18 novamente.';
   }
  }
  async function openCurrentInova() {
@@ -970,7 +970,7 @@
  sync();
 
  const telemedicineScript = document.createElement('script');
- telemedicineScript.src = 'telemedicina.js?v=20261127-reativar';
+ telemedicineScript.src = 'telemedicina.js?v=20261128-ordem';
  document.head.append(telemedicineScript);
 })();
 

@@ -76,9 +76,9 @@
   tab.dataset.module = 'telemedicina';
   tab.hidden = true;
   tab.setAttribute('aria-controls', 'telemedicina');
-  tab.setAttribute('aria-label', '18 Telemedicina');
-  tab.innerHTML = '<img class="itop-tab-art" src="capas/menu-telemedicina.webp" alt=""><span class="step-ball" aria-hidden="true">18</span><span class="itop-nav-label">Telemedicina</span><span class="tele-badge" aria-hidden="true" hidden></span>';
-  menu.append(tab);
+  tab.setAttribute('aria-label', '15 Telemedicina');
+  tab.innerHTML = '<img class="itop-tab-art" src="capas/menu-telemedicina.webp" alt=""><span class="step-ball" aria-hidden="true">15</span><span class="itop-nav-label">Telemedicina</span><span class="tele-badge" aria-hidden="true" hidden></span>';
+  menu.insertBefore(tab, menu.querySelector('[data-module="confraternizacao"], #itop-fluxo-eficiente'));
   const badge = tab.querySelector('.tele-badge');
 
   const names = {
@@ -214,7 +214,7 @@
       const { count, error } = await table().select('id', { count: 'exact', head: true }).neq('aliviaapp', 'sim');
       if (error || version !== badgeVersion) return;
       badge.hidden = count === 0;
-      tab.setAttribute('aria-label', count ? `18 Telemedicina, ${count} pendente(s)` : '18 Telemedicina');
+      tab.setAttribute('aria-label', count ? `15 Telemedicina, ${count} pendente(s)` : '15 Telemedicina');
     } catch {
       // Preserve the last confirmed badge state during a temporary connection failure.
     }
@@ -513,7 +513,7 @@
     selected = '';
     page = 0;
     badge.hidden = tab.hidden = panel.hidden = true;
-    tab.setAttribute('aria-label', '18 Telemedicina');
+    tab.setAttribute('aria-label', '15 Telemedicina');
     queue.hidden = true;
     list.replaceChildren();
     queueStatus.textContent = '';
