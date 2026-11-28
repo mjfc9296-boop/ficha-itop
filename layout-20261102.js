@@ -14,17 +14,28 @@
  const railLayout = document.createElement('style');
  railLayout.textContent = `
 
-  .itop-module-menu .nav-tab[data-module="inova-blocos"] > .itop-inova-cover-label {
-   position: absolute;
-   inset-inline: 0;
-   bottom: 11%;
-   color: #fff;
-   font: 700 14px/1.1 system-ui, sans-serif;
-   text-align: center;
-   text-shadow: 0 1px 4px #000, 0 0 5px #000;
-   pointer-events: none;
-   z-index: 2;
+  html body main nav.nav-tabs > :is(
+   button.nav-tab[data-module="retencao"],
+   button.nav-tab[data-module="telemedicina"],
+   button.nav-tab[data-module="confraternizacao"],
+   button.nav-tab[data-module="inova-blocos"],
+   a#itop-fluxo-eficiente
+  ) > span.itop-module-caption {
+   position:absolute!important;
+   inset:auto 0 0!important;
+   z-index:26;
+   display:block!important;
+   padding:4px 6px;
+   border-radius:0 0 9px 9px;
+   background:#050505;
+   color:white;
+   font:600 clamp(11px,1vw,14px)/1.25 system-ui,sans-serif;
+   text-align:center;
+   white-space:normal;
+   pointer-events:none;
   }
+
+
   @media screen and (min-width: 901px) {
    html body > main:has(> .itop-work-rail) {
     --itop-rail-width: clamp(198.4px, 16.8%, 299.712px);
@@ -108,16 +119,34 @@
  inovaTab.setAttribute('aria-label', '18 Inova Blocos — Testes');
  inovaTab.setAttribute('aria-controls', 'inova-blocos');
  inovaTab.innerHTML = '<img alt="" class="itop-tab-art" src="capas/menu-bronze-inova-blocos.webp"><span class="step-ball" aria-hidden="true">18</span><span class="itop-nav-label">Inova Blocos — Testes</span>';
- const inovaCoverLabel = document.createElement('span');
- inovaCoverLabel.className = 'itop-inova-cover-label';
- inovaCoverLabel.textContent = 'Testes';
- inovaCoverLabel.setAttribute('aria-hidden', 'true');
- inovaTab.append(inovaCoverLabel);
  const moduleList = menu.querySelector('.nav-tabs');
  moduleList.append(inovaTab);
- new MutationObserver(() => {
-  if (moduleList.lastElementChild !== inovaTab) moduleList.append(inovaTab);
- }).observe(moduleList, {childList:true});
+ const finalModules = [
+  ['[data-module="retencao"]', 'Upgrade & Retenção'],
+  ['[data-module="telemedicina"]', 'Telemedicina'],
+  ['[data-module="confraternizacao"]', 'Confraternização'],
+  ['#itop-fluxo-eficiente', 'Inova Blocos — Fluxo Eficiente'],
+  ['[data-module="inova-blocos"]', 'Inova Blocos — Testes']
+ ];
+ function syncFinalModules() {
+  const tabs = finalModules.flatMap(([selector, title]) => {
+   const tab = moduleList.querySelector(selector);
+   if (!tab) return [];
+   if (!tab.querySelector('.itop-module-caption')) {
+    const caption = document.createElement('span');
+    caption.className = 'itop-module-caption';
+    caption.setAttribute('aria-hidden', 'true');
+    caption.textContent = title;
+    tab.append(caption);
+   }
+   return [tab];
+  });
+  const lastTabs = Array.from(moduleList.children).slice(-tabs.length);
+  if (tabs.some((tab, index) => tab !== lastTabs[index])) moduleList.append(...tabs);
+ }
+ new MutationObserver(syncFinalModules).observe(moduleList, {childList:true});
+ syncFinalModules();
+
 
  const inovaPanel = document.createElement('section');
  inovaPanel.className = 'module';
