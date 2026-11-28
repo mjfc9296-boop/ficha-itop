@@ -279,3 +279,71 @@ html body #inova-blocos .inova-erp .erp-legacy-content :is(#inova-proposta,#inov
 .inova-erp[data-theme]:not([data-theme=institucional]) .erp-heading { border-bottom:3px solid var(--erp-pastel); }
 .inova-erp[data-theme]:not([data-theme=institucional]) .erp-heading small { color:var(--erp-accent); font-weight:650; }
 html body #inova-blocos .inova-erp .erp-body [data-primary] button { padding-inline:1px; }
+
+/* Paleta pastel aplicada ao ERP isoladamente, acima das regras globais da ITOP. */
+html.inova-erp-active body #inova-blocos .inova-erp {
+  --erp-pastel:#E4E7EC;
+  --erp-accent:#525252;
+  --erp-line:#DCE5E1;
+  --erp-text:#34413D;
+  --erp-canvas:#F5F6F8;
+  background:#F5F6F8 !important;
+  color:#34413D !important;
+}
+html.inova-erp-active body #inova-blocos .inova-erp .erp-top,
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body,
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [data-primary],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body #erp-secondary {
+  background:#FFFFFF !important;
+  color:#34413D !important;
+  border-color:#DCE5E1 !important;
+}
+html.inova-erp-active body #inova-blocos .inova-erp .erp-content {background:#F5F6F8 !important;color:#34413D !important}
+html.inova-erp-active body #inova-blocos .inova-erp .erp-brand,
+html.inova-erp-active body #inova-blocos .inova-erp .erp-brand strong {color:#00634D !important}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured button,.erp-departments button,.erp-recent,.erp-more,.erp-tasks,.erp-tools,.erp-purchase-list,.erp-dialog,.erp-board section) {
+  background:#FFFFFF !important;
+  color:#34413D !important;
+  border-color:#DCE5E1 !important;
+  box-shadow:none !important;
+}
+html.inova-erp-active body #inova-blocos .inova-erp :is(button,input,select,textarea) {
+  background:#FFFFFF !important;
+  color:#34413D !important;
+  border:1px solid #DCE5E1 !important;
+  box-shadow:none !important;
+}
+html.inova-erp-active body #inova-blocos .inova-erp button.erp-action,
+html.inova-erp-active body #inova-blocos .inova-erp .erp-return {
+  background:#00634D !important;color:#FFFFFF !important;border-color:#00634D !important;
+}
+html.inova-erp-active body #inova-blocos .inova-erp :is(h1,h2,h3,strong,small,label,p,summary) {text-shadow:none !important}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme=comercial],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [data-theme=comercial] {--erp-pastel:#E9E0F5;--erp-accent:#7654A4}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme=estoque],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [data-theme=estoque] {--erp-pastel:#DCEFE4;--erp-accent:#267553}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme=compras],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [data-theme=compras] {--erp-pastel:#DCE8FA;--erp-accent:#345C9D}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme=recebimentos],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [data-theme=recebimentos] {--erp-pastel:#FCE9D5;--erp-accent:#A66B27}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme=vendas],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [data-theme=vendas] {--erp-pastel:#D9EFEC;--erp-accent:#247D77}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme=financeiro],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [data-theme=financeiro] {--erp-pastel:#F8EFCF;--erp-accent:#947522}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme=cadastros],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [data-theme=cadastros] {--erp-pastel:#F3DFE8;--erp-accent:#A3567C}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme=administracao],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [data-theme=administracao] {--erp-pastel:#E4E7EC;--erp-accent:#525252}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme] {
+  background:var(--erp-pastel) !important;
+  color:#34413D !important;
+  border:1px solid color-mix(in srgb,var(--erp-accent) 22%,white) !important;
+}
+html.inova-erp-active body #inova-blocos .inova-erp :is(.erp-featured,.erp-departments) button[data-theme] :is(svg,strong,small) {
+  color:var(--erp-accent) !important;
+  background:transparent;
+}
+html.inova-erp-active body #inova-blocos .inova-erp thead th {background:var(--erp-pastel) !important;color:#34413D !important}
+html.inova-erp-active body #inova-blocos .inova-erp .erp-heading {background:transparent !important;color:var(--erp-accent) !important}
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [aria-current=true],
+html.inova-erp-active body #inova-blocos .inova-erp .erp-body [aria-current=page] {background:var(--erp-pastel) !important;color:var(--erp-accent) !important}

@@ -157,7 +157,7 @@ export function mountErp(panel, legacy, {layoutOnly = false, dashboardConnected 
   const {client} = legacy;
   const style = element('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./erp.css?v=pastel3', import.meta.url);
+  style.href = new URL('./erp.css?v=pastel-final-20261128', import.meta.url);
   document.head.append(style);
 
   const root = element('div');
