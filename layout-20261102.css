@@ -208,3 +208,19 @@ html body main #portaria-seguranca .training-cover img {
 html body main #portaria-seguranca .training-card > :not(.training-cover) {
   grid-column: 2 !important;
 }
+
+
+/* O menu estático chega antes dos módulos montados pelos scripts. */
+html body main .itop-module-menu .nav-tabs:not(:has([data-module="confraternizacao"] .itop-module-caption)) {
+  visibility: hidden;
+  animation: itop-reveal-module-menu 1ms 5s step-end forwards;
+}
+
+@keyframes itop-reveal-module-menu {
+  to { visibility: visible; }
+}
+
+html body main .itop-module-menu nav.nav-tabs > button.nav-tab[data-module].active {
+  border: 2px solid #d27a2f !important;
+  box-shadow: none !important;
+}
