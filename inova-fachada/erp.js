@@ -157,7 +157,7 @@ export function mountErp(panel, legacy, {layoutOnly = false, dashboardConnected 
   const {client} = legacy;
   const style = element('link');
   style.rel = 'stylesheet';
-  style.href = new URL('./erp.css?v=pastel-final-20261128', import.meta.url);
+  style.href = new URL('./erp.css?v=menu-pastel-20261128', import.meta.url);
   document.head.append(style);
 
   const root = element('div');
@@ -973,8 +973,12 @@ export function mountErp(panel, legacy, {layoutOnly = false, dashboardConnected 
   }
 
   Object.keys(sectors).forEach((group) => {
-    const item = button(group, () => navigate(...routes.find(([name]) => name === group)));
+    const item = button('', () => navigate(...routes.find(([name]) => name === group)));
+    const labels = {'Início':'Início','Documentos':'Docs','Compras':'Compras','Comercial':'Comercial','Estoque':'Estoque','Financeiro':'Financeiro','Relatórios':'Relatórios','Produção':'Produção','Serviços':'Serviços','Cadastros':'Cadastros'};
     const icon = iconFor(group);
+    const label = element('span', labels[group] || group);
+    item.setAttribute('aria-label', group);
+    item.append(label);
     icon.setAttribute('aria-hidden', 'true');
     item.prepend(icon);
     item.dataset.sector = group;

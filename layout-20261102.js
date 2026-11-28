@@ -859,7 +859,7 @@
   const check = inovaAccessCheck;
   switchModule(inovaPanel.id);
   try {
-   const {mountErp} = await import('./inova-fachada/erp.js?v=pastel3');
+   const {mountErp} = await import('./inova-fachada/erp.js?v=menu-pastel-20261128');
    if (check !== inovaAccessCheck || inovaTab.hidden || !inovaPanel.classList.contains('active')) return;
    erp ??= mountErp(inovaPanel, {
     links: usefulLinks,
