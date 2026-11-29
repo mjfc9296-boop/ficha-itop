@@ -10,14 +10,16 @@ const opcoes = valores => valores.map(v => '<option>' + v + '</option>').join(''
 const campo = (nome, input) => '<label>' + nome + input + '</label>';
 const cotacao = (pedido,i) => '<fieldset><legend>Pedido ' + pedido + ' · Cotação ' + i + '</legend>' +
  campo('Fornecedor','<input name="fornecedor' + i + '" maxlength="160" required>') +
- '<div class="inova-precos-sc">' +
+ '<div class="inova-precos-sc inova-dados-cotacao">' +
+ campo('Unidade','<select name="unidade' + i + '">' + opcoes(unidades) + '</select>') +
+ campo('Unid Embalagem','<input name="unidades' + i + '" type="number" value="1" min="0.001" max="999999999.999" step="0.001" required>') +
  campo('Preço unitário (embalagem)','<input name="cotacao' + i + '" type="number" min="0.01" max="9999999999.99" step="0.01" required>') +
  campo('Total','<output data-total-cotacao="' + i + '">R$ 0,00</output>') + '</div>' +
  campo('Link do fornecedor','<input name="url' + i + '" type="url" maxlength="2048" placeholder="https://">') + '</fieldset>';
 
 export function mountInovaAreas(panel, area, client, isCurrent, teste) {
  const box = panel.querySelector('.inova-quadro');
- if (!['documentos','compras','estoque','cadastros'].includes(area)) return;
+ if (!['documentos','compras','estoque','cadastros','adm'].includes(area)) return;
  box.querySelector('.inova-vazio').hidden = true;
  const host = document.createElement('div');
  host.className = 'inova-area';
@@ -89,6 +91,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    '</div><div data-pedidos></div><div class="inova-compras-nav">' + botao('Adicionar pedido','data-add') +
    '<button class="inova-controle" type="submit">Enviar para aprovação</button></div></form>' +
    '<h2 data-list-title hidden>Lista de cotações</h2>';
+ } else if (area === 'adm') {
+  host.innerHTML = '<h2>Aprovação de solicitações de compra</h2><div class="inova-adm-contagens" aria-live="polite"></div>';
  } else {
   host.innerHTML = '<h2>Entradas previstas</h2>' + campo('Tipo de compra','<select data-tipo><option value="">Todos</option>' + opcoes(tipos) + '</select>');
  }
@@ -151,21 +155,27 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    try{
     const data=await atualizarPedido(row,patch(),verificar ? 'atendimento' : null);
     alert.textContent=data.length ? numero(row.id)+' atualizada.' : 'O pedido já foi atualizado.';
+    notificar();
     await carregar();
    }catch{alert.textContent='Não foi possível atualizar '+numero(row.id)+'.';}
    finally{b.disabled=false;}
   });
   item.append(b);
  }
+ const tabelaCompras = area === 'compras' || area === 'adm';
+ const notificar = () => panel.dispatchEvent(new Event('inova:solicitacoes'));
  const render = () => {
   lista.replaceChildren();
+  if (area === 'adm') {
+   aplicarIndicadores(host.querySelector('.inova-adm-contagens'), contarSituacoes(rows), true);
+  }
   const tipo = host.querySelector('[data-tipo]')?.value;
-  const visiveis = rows.filter(row => area === 'compras' || (!tipo || row.tipo === tipo));
+  const visiveis = rows.filter(row => tabelaCompras || (!tipo || row.tipo === tipo));
   const filtradas = visiveis.filter(row => area !== 'compras' || Boolean(row.atendida_em) === (view === 'atendidas'));
-  if (!filtradas.length) lista.textContent = area === 'compras' ? (view === 'atendidas' ? 'Nenhum pedido atendido.' : 'Nenhuma solicitação.') : 'Nenhuma compra aprovada para receber.';
+  if (!filtradas.length) lista.textContent = tabelaCompras ? (view === 'atendidas' ? 'Nenhum pedido atendido.' : 'Nenhuma solicitação.') : 'Nenhuma compra aprovada para receber.';
 
   let corpo;
-  if(area==='compras' && filtradas.length){
+  if(tabelaCompras && filtradas.length){
    const tabelaHtml=document.createElement('table');
    tabelaHtml.className='inova-tabela-sc';
    tabelaHtml.innerHTML='<thead><tr>'+['Número','Item','Data da cotação','Previsão','Solicitante','Situação','Fornecedor / ações'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody></tbody>';
@@ -179,12 +189,14 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    item.append(codigo);
    const descricao = document.createElement('span');
    const aprovada = row.cotacoes[row.cotacao_aprovada];
-   descricao.textContent = [row.produto, row.quantidade + ' ' + row.unidade, (row.quantidade*(row.unidades_por_embalagem || 1)).toLocaleString('pt-BR') + ' unidades', row.tipo, moeda.format(aprovada ? aprovada.preco * row.quantidade : row.total)].join(' · ');
-   if(area!=='compras') item.append(descricao);
-   if (area === 'compras') {
+   const referencia = aprovada || row.cotacoes[0];
+   descricao.textContent = [row.produto, row.quantidade + ' ' + (referencia?.unidade || row.unidade), (row.quantidade*(referencia?.unidades_por_embalagem || row.unidades_por_embalagem || 1)).toLocaleString('pt-BR') + ' unidades', row.tipo, moeda.format(aprovada ? aprovada.preco * row.quantidade : row.total)].join(' · ');
+   if(!tabelaCompras) item.append(descricao);
+   if (tabelaCompras) {
     const status = document.createElement('span');
     status.textContent = {pendente:'Aguardando aprovação',aprovada:'Aprovada e autorizada',reprovada:'Reprovada'}[row.status];
     status.textContent = row.atendida_em ? 'Atendida' : status.textContent;
+    status.className = 'inova-status-dot '+row.status;
     const detalhe = document.createElement('p');
     detalhe.textContent = [row.empresa, row.cnpj, row.contato, row.observacoes].filter(Boolean).join(' · ');
 
@@ -196,9 +208,9 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
      if(!q.url || !/^https?:\/\//i.test(q.url))continue;
      const link=document.createElement('a'); link.href=q.url; link.target='_blank'; link.rel='noopener noreferrer'; link.textContent=q.empresa; item.append(link);
     }
-    if(row.status==='aprovada' && !row.atendida_em) acao(item,row,'Marcar como atendida',()=>({atendida_em:new Date().toISOString()}),true);
-    if(row.atendida_em) anexos(item,row);
-    acao(item,row,'Apagar pedido',()=>({arquivada_em:new Date().toISOString()}));
+    if(area==='compras' && row.status==='aprovada' && !row.atendida_em) acao(item,row,'Marcar como atendida',()=>({atendida_em:new Date().toISOString()}),true);
+    if(area==='compras' && row.atendida_em) anexos(item,row);
+    if(area==='compras') acao(item,row,'Apagar pedido',()=>({arquivada_em:new Date().toISOString()}));
     const tr=corpo.insertRow();
     tr.insertCell().append(codigo);
     tr.insertCell().append(descricao);
@@ -207,10 +219,10 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
     tr.insertCell().textContent=row.solicitante || '—';
     tr.insertCell().append(status);
     tr.insertCell().append(item);
-    if (row.status === 'pendente') {
+    if (area === 'adm' && row.status === 'pendente') {
      const propostas = document.createElement('select');
      propostas.setAttribute('aria-label', 'Cotação de ' + numero(row.id));
-     row.cotacoes.forEach((q,i) => propostas.add(new Option(q.empresa + ' · ' + moeda.format(q.preco) + ' / ' + row.unidade, i)));
+     row.cotacoes.forEach((q,i) => propostas.add(new Option(q.empresa + ' · ' + moeda.format(q.preco) + ' / ' + (q.unidade || row.unidade) + ' · ' + (q.unidades_por_embalagem || row.unidades_por_embalagem || 1) + ' un. · total ' + moeda.format(q.preco * row.quantidade), i)));
      item.append(propostas);
      for (const [status, label] of [['aprovada','Aprovar e autorizar'],['reprovada','Reprovar']]) {
       const b = document.createElement('button'); b.type='button'; b.className='inova-controle'; b.textContent=label;
@@ -220,7 +232,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
        try {
         const data=await atualizarPedido(row,{status,cotacao_aprovada:status==='aprovada' ? Number(propostas.value) : null},'pendente');
         alert.textContent=data.length ? numero(row.id) + ' atualizada.' : 'Esta solicitação já foi decidida.';
-        await carregar();
+        notificar();
+    await carregar();
        } catch { alert.textContent='Não foi possível registrar a decisão.'; }
        finally { for (const control of item.querySelectorAll('button,select')) control.disabled=false; }
       });
@@ -230,7 +243,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
      const fornecedor=document.createElement('span'); fornecedor.textContent=aprovada.empresa; item.append(fornecedor);
     }
    }
-   if(area!=='compras') lista.append(item);
+   if(!tabelaCompras) lista.append(item);
   }
  };
  async function carregar() {
@@ -368,16 +381,12 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    const n = ++contador;
    const pedido = document.createElement('section');
    pedido.className = 'inova-pedido-sc';
-   pedido.innerHTML = '<h2>Pedido ' + n + '</h2><div class="inova-cabecalho-sc">' +
+   pedido.innerHTML = '<h2>Pedido ' + n + '</h2><div class="inova-cabecalho-sc inova-cabecalho-pedido">' +
     campo('Tipo de compra','<select name="tipo">' + opcoes(tipos) + '</select>') +
-    campo('Previsão de entrega','<input name="previsao_entrega" type="date" required>') + '</div>' +
-    '<div class="inova-item-sc">' + campo('Produto','<input name="produto" maxlength="160" required>') +
+    campo('Previsão de entrega','<input name="previsao_entrega" type="date" required>') +
+    campo('Produto','<input name="produto" maxlength="160" required>') +
     campo('Quantidade','<input name="quantidade" type="number" min="0.001" max="999999999.999" step="0.001" required>') +
-    campo('Unidade','<select name="unidade">' + opcoes(unidades) + '</select>') +
-    campo('Unid Embalagem','<input name="unidades_por_embalagem" type="number" value="1" min="0.001" max="999999999.999" step="0.001" required>') +
-    campo('Preço por embalagem','<input name="preco" type="number" min="0.01" max="9999999999.99" step="0.01" required>') +
-    campo('Total','<output data-total>R$ 0,00</output>') + '</div>' +
-    '<p data-unidades-totais></p><div class="inova-cotacoes">' + [1,2,3].map(i=>cotacao(n,i)).join('') + '</div>' +
+    '</div><div class="inova-cotacoes">' + [1,2,3].map(i=>cotacao(n,i)).join('') + '</div>' +
     botao('Fornecedor único','data-unico aria-pressed="false"') +
     campo('Observações','<textarea name="observacoes" rows="2" maxlength="2000"></textarea>') +
     (n > 1 ? botao('Remover rascunho','data-remover') : '');
@@ -385,9 +394,9 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    const get = nome => pedido.querySelector('[name="'+nome+'"]').value.trim();
    const atualizar = () => {
     const quantidade = Number(get('quantidade'));
-    pedido.querySelector('[data-total]').value = moeda.format(quantidade * Number(get('preco')));
-    pedido.querySelector('[data-unidades-totais]').textContent = (quantidade * Number(get('unidades_por_embalagem'))).toLocaleString('pt-BR',{maximumFractionDigits:6}) + ' unidades no total';
-    for (const output of pedido.querySelectorAll('[data-total-cotacao]')) output.value = moeda.format(quantidade * Number(get('cotacao'+output.dataset.totalCotacao)));
+    for (const output of pedido.querySelectorAll('[data-total-cotacao]')) {
+     output.value = moeda.format(quantidade * Number(get('cotacao'+output.dataset.totalCotacao)));
+    }
    };
    const unico = pedido.querySelector('[data-unico]');
    unico.addEventListener('click', () => {
@@ -435,11 +444,11 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    for(const [i,pedido] of [...pedidos.children].entries()){
     const get=k=>pedido.querySelector('[name="'+k+'"]').value.trim();
     const unico=pedido.querySelector('[data-unico]').getAttribute('aria-pressed')==='true';
-    const cotacoes=Array.from({length:unico?1:3},(_,i)=>({empresa:get('fornecedor'+(i+1)),preco:Number(get('cotacao'+(i+1))),url:get('url'+(i+1))}));
+    const cotacoes=Array.from({length:unico?1:3},(_,i)=>({empresa:get('fornecedor'+(i+1)),preco:Number(get('cotacao'+(i+1))),url:get('url'+(i+1)),unidade:get('unidade'+(i+1)),unidades_por_embalagem:Number(get('unidades'+(i+1)))}));
     if(cotacoes.some(q=>!q.empresa || (q.url && !/^https?:\/\//i.test(q.url))) || new Set(cotacoes.map(q=>q.empresa.toLowerCase())).size!==cotacoes.length){
      alert.textContent='Pedido '+(i+1)+': confira os fornecedores e use links http ou https.';return;
     }
-    lote.push({...base,tipo:get('tipo'),previsao_entrega:get('previsao_entrega'),produto:get('produto'),quantidade:Number(get('quantidade')),unidades_por_embalagem:Number(get('unidades_por_embalagem')),unidade:get('unidade'),preco:Number(get('preco')),fornecedor_unico:unico,cotacoes,observacoes:get('observacoes')});
+    lote.push({...base,tipo:get('tipo'),previsao_entrega:get('previsao_entrega'),produto:get('produto'),quantidade:Number(get('quantidade')),unidades_por_embalagem:cotacoes[0].unidades_por_embalagem,unidade:cotacoes[0].unidade,preco:cotacoes[0].preco,fornecedor_unico:unico,cotacoes,observacoes:get('observacoes')});
    }
    submit.disabled=true;
    try {
@@ -453,12 +462,49 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
      data=resposta.data;
     }
     alert.textContent=data.map(r=>numero(r.id)).join(', ')+(teste ? ' — simulação concluída.' : ' — envio concluído.');
-    form.reset(); pedidos.replaceChildren(); contador=0; addPedido();
+    form.reset(); pedidos.replaceChildren(); contador=0; addPedido(); notificar();
    } catch {alert.textContent='Não foi possível enviar os pedidos.';}
    finally{submit.disabled=false;}
   });
  } else {
-  host.querySelector('[data-tipo]').addEventListener('change',render);
+  host.querySelector('[data-tipo]')?.addEventListener('change',render);
   void carregar();
  }
+}
+
+function contarSituacoes(rows) {
+ const result={pendente:0,aprovada:0,reprovada:0};
+ for(const row of rows)if(!row.arquivada_em && Object.hasOwn(result,row.status))result[row.status]++;
+ return result;
+}
+function aplicarIndicadores(elemento, contagens, detalhado=false) {
+ elemento.replaceChildren();
+ for(const [status,label] of [['pendente','Aguardando aprovação'],['aprovada','Aprovadas'],['reprovada','Reprovadas']]){
+  const count=contagens[status];
+  if(!count && !detalhado)continue;
+  const grupo=document.createElement('span');grupo.className='inova-adm-grupo';
+  grupo.title=label+': '+count;
+  for(let i=0;i<Math.min(count,3);i++){
+   const dot=document.createElement('i');dot.className='inova-status-dot '+status;dot.setAttribute('aria-hidden','true');grupo.append(dot);
+  }
+  const text=document.createElement('span');
+  text.textContent=detalhado ? label+': '+count : String(count);
+  if(!detalhado)text.setAttribute('aria-label',label+': '+count);
+  grupo.append(text);elemento.append(grupo);
+ }
+}
+export async function atualizarIndicadoresAdm(panel,client,teste,isCurrent) {
+ const destino=panel.querySelector('.inova-adm-badge');
+ if(!destino)return;
+ try{
+  let counts;
+  if(teste) counts=contarSituacoes(teste.pedidos);
+  else{
+   const statuses=['pendente','aprovada','reprovada'];
+   const results=await Promise.all(statuses.map(status=>client.from(tabela).select('id',{count:'exact',head:true}).is('arquivada_em',null).eq('status',status)));
+   if(results.some(r=>r.error))throw Error();
+   counts=Object.fromEntries(statuses.map((status,i)=>[status,results[i].count||0]));
+  }
+  if(isCurrent())aplicarIndicadores(destino,counts);
+ }catch{if(isCurrent())destino.replaceChildren();}
 }
