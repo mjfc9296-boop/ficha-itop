@@ -103,7 +103,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    botao('Estoque mínimo','data-view="minimos" aria-pressed="false"') +
    '</nav><nav class="inova-compras-nav" aria-label="Compras">' +
    botao('Cotação','data-view="cotacao" aria-pressed="false"') +
-   botao('Lista de cotações','data-view="lista" aria-pressed="false"') +
+   botao('Lista de cotações<span class="inova-alerta-decisao" data-alerta-compras="todos" hidden></span>','data-view="lista" aria-pressed="false"') +
    botao('Atendidas','data-view="atendidas" aria-pressed="false"') +
    botao('Compras finalizadas','data-view="finalizadas" aria-pressed="false"') +
    '</nav><div data-estoque-alerta role="status"></div>' +
@@ -113,7 +113,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    '<h2 data-list-title hidden>Lista de cotações</h2>' +
    '<nav class="inova-filtros-cotacao" aria-label="Situação das cotações" hidden>' +
     [['pendente','Aguardando'],['aprovada','Autorizadas'],['reprovada','Reprovadas']].map(([estado,nome])=>
-     botao('<span class="inova-status-dot '+estado+'">'+nome+' <span data-total-situacao>0</span></span>','data-situacao-lista="'+estado+'" aria-pressed="'+(estado==='pendente')+'"')
+     botao('<span class="inova-status-dot '+estado+'">'+nome+' <span data-total-situacao>0</span></span>' +
+       (estado==='pendente'?'':'<span class="inova-alerta-decisao" data-alerta-compras="'+estado+'" hidden></span>'),'data-situacao-lista="'+estado+'" aria-pressed="'+(estado==='pendente')+'"')
     ).join('') + '</nav>';
  } else if (area === 'adm') {
   host.innerHTML = '<h2>Aprovação de solicitações de compra</h2><div class="inova-adm-contagens" aria-live="polite"></div>';
@@ -627,7 +628,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    if(view==='produto')adicionarProduto(extra);
    if(view==='minimos')void estoqueMinimo(extra);
    alert.textContent='';
-   if(!lista.hidden)void carregar();
+   if(!lista.hidden){void carregar();notificar();}
    if(!view)void carregarAlerta();
   }
   for(const b of host.querySelectorAll('[data-view]'))b.addEventListener('click',()=>abrirCompras(b.dataset.view));
@@ -636,6 +637,9 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    controle.addEventListener('click',()=>{
     situacaoLista=controle.dataset.situacaoLista;
     render();
+    const atual=situacaoLista;
+    if(atual!=='pendente')void marcarDecisoesVistas(client,teste,rows.filter(row=>row.status===atual))
+     .then(notificar).catch(()=>{});
    });
   }
   if(rascunho?.length) {
@@ -793,4 +797,54 @@ export async function atualizarIndicadoresAdm(panel,client,teste,isCurrent) {
   }
   if(isCurrent())aplicarIndicadores(destino,counts);
  }catch{if(isCurrent())destino.replaceChildren();}
+}
+
+const decisoesVistasSessao = new Map();
+async function leituraDecisoes(client,teste) {
+ if(teste)return {set:teste.decisoesVistas ??= new Set()};
+ const {data,error}=await client.auth.getSession();
+ const id=data?.session?.user?.id;
+ if(error || !id)throw Error('Sessão indisponível');
+ const chave='inova-compras-decisoes-vistas:'+id;
+ const set=decisoesVistasSessao.get(chave) ?? new Set();
+ try{
+  const armazenadas=JSON.parse(localStorage.getItem(chave) || '[]');
+  if(Array.isArray(armazenadas))for(const registro of armazenadas)set.add(registro);
+ }catch{}
+ decisoesVistasSessao.set(chave,set);
+ return {set,chave};
+}
+const chaveDecisao = row => row.id+':'+row.status;
+async function marcarDecisoesVistas(client,teste,rows) {
+ if(!rows.length)return;
+ const {set,chave}=await leituraDecisoes(client,teste);
+ for(const row of rows)set.add(chaveDecisao(row));
+ if(chave)try{localStorage.setItem(chave,JSON.stringify([...set]));}catch{}
+}
+export async function atualizarAlertasCompras(panel,client,teste,isCurrent) {
+ try {
+  const {set}=await leituraDecisoes(client,teste);
+  const contagem={aprovada:0,reprovada:0};
+  const somar=rows=>{
+   for(const row of rows)if(!row.arquivada_em && Object.hasOwn(contagem,row.status) && !set.has(chaveDecisao(row)))contagem[row.status]++;
+  };
+  if(teste)somar(teste.pedidos);
+  else for(let i=0;;i+=200){
+   const {data,error}=await client.from(tabela).select('id,status').is('arquivada_em',null).in('status',['aprovada','reprovada']).order('id').range(i,i+199);
+   if(error)throw error;
+   if(!isCurrent())return;
+   somar(data);
+   if(data.length<200)break;
+  }
+  if(!isCurrent())return;
+  contagem.todos=contagem.aprovada+contagem.reprovada;
+  for(const dot of panel.querySelectorAll('[data-alerta-compras]')){
+   const n=contagem[dot.dataset.alertaCompras]||0;
+   dot.hidden=!n;
+   dot.title=n+' '+(n===1?'decisão nova':'decisões novas');
+   dot.setAttribute('aria-label',dot.title);
+  }
+ }catch{
+  // Uma falha de rede mantém os alertas que já estavam visíveis.
+ }
 }
