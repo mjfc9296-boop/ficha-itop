@@ -190,7 +190,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   let corpo;
   if(tabelaCompras && filtradas.length){
    const tabelaHtml=document.createElement('table');
-   tabelaHtml.className=area==='adm'?'inova-tabela-sc inova-tabela-adm':'inova-tabela-sc';
+   tabelaHtml.className=area==='adm'?'inova-tabela-sc inova-tabela-adm':'inova-tabela-sc inova-tabela-compras';
    const colunas=area==='adm'?['Número','Item','Data da cotação','Situação','Fornecedor','Abrir link']:['Número','Item','Data da cotação','Previsão','Solicitante','Situação','Fornecedor / ações'];
    tabelaHtml.innerHTML='<thead><tr>'+colunas.map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody></tbody>';
    corpo=tabelaHtml.tBodies[0]; lista.append(tabelaHtml);
@@ -216,9 +216,18 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
     detalhe.className='inova-adm-observacoes';
     const links=document.createElement('div');links.className='inova-adm-links';
     if(area!=='adm' && row.observacoes)item.append(detalhe);
-    if(aprovada) {
-     const fornecedor=document.createElement('p'); fornecedor.textContent=aprovada.empresa+' · '+moeda.format(aprovada.preco*row.quantidade); item.append(fornecedor);
+    if(area==='adm' && aprovada){
+     const vencedor=document.createElement('p');vencedor.textContent='Autorizada: '+aprovada.empresa;item.append(vencedor);
     }
+    const cotacoesCompactas = document.createElement('div');
+    cotacoesCompactas.className = 'inova-cotacoes-compactas';
+    const seletores = document.createElement('div');
+    seletores.className = 'inova-cotacoes-seletores';
+    const painelCotacao = document.createElement('div');
+    painelCotacao.className = 'inova-cotacao-detalhe';
+    painelCotacao.id = 'inova-detalhe-cotacao-'+row.id;
+    painelCotacao.hidden = true;
+    cotacoesCompactas.append(seletores,painelCotacao);
     for(const [i,q] of row.cotacoes.entries()) {
      const fornecedor=document.createElement('p');
      const cnpj=q.cnpj ?? (i===0 ? row.cnpj : '');
@@ -233,8 +242,36 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
       fornecedor.textContent='Cotação '+(i+1)+' · '+fornecedor.textContent+' · '+moeda.format(q.preco*row.quantidade);
       if(q.previsao_entrega)fornecedor.textContent+=' · Entrega: '+q.previsao_entrega.split('-').reverse().join('/');
      }
-     item.append(fornecedor);
+     if(area==='adm')item.append(fornecedor);
+     else {
+      const botao = document.createElement('button');
+      botao.type='button';
+      botao.className='inova-cotacao-compacta';
+      botao.textContent='COT'+(i+1);
+      botao.setAttribute('aria-label','Cotação '+(i+1)+' de '+numero(row.id));
+      botao.setAttribute('aria-controls',painelCotacao.id);
+      botao.setAttribute('aria-expanded','false');
+      botao.addEventListener('click',()=>{
+       const abrir=botao.getAttribute('aria-expanded')!=='true';
+       for(const controle of seletores.children)controle.setAttribute('aria-expanded','false');
+       painelCotacao.replaceChildren();
+       painelCotacao.hidden=!abrir;
+       if(!abrir)return;
+       botao.setAttribute('aria-expanded','true');
+       const resumo=document.createElement('p');
+       const entrega=q.previsao_entrega || row.previsao_entrega;
+       resumo.textContent=[
+        row.cotacao_aprovada===i?'Cotação autorizada':'',
+        moeda.format(q.preco)+' por '+(q.unidade || row.unidade),
+        'Total: '+moeda.format(q.preco*row.quantidade),
+        entrega?'Entrega: '+entrega.split('-').reverse().join('/'):''
+       ].filter(Boolean).join(' · ');
+       painelCotacao.append(fornecedor,resumo);
+      });
+      seletores.append(botao);
+     }
     }
+    if(area==='compras')item.prepend(cotacoesCompactas);
     if(area==='compras' && row.status==='aprovada' && !row.atendida_em) acao(item,row,'Marcar como atendida',()=>({atendida_em:new Date().toISOString()}),true);
     if(area==='compras' && row.atendida_em) anexos(item,row);
     if(area==='compras') acao(item,row,'Apagar pedido',()=>({arquivada_em:new Date().toISOString()}));
@@ -282,8 +319,6 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
       });
       item.append(b);
      }
-    } else if (aprovada) {
-     const fornecedor=document.createElement('span'); fornecedor.textContent=aprovada.empresa; item.append(fornecedor);
     }
    }
    if(!tabelaCompras) lista.append(item);
