@@ -61,8 +61,8 @@
  const financeCover = document.createElement('img');
  financeCover.src = 'capas/fluxo-eficiente-16.webp';
  financeCover.alt = '';
- financeCover.width = 720;
- financeCover.height = 377;
+ financeCover.width = 688;
+ financeCover.height = 382;
  financeCover.style.cssText = 'display:block;width:100%;height:auto;border-radius:inherit';
 
  const financeNumber = document.createElement('span');
@@ -100,7 +100,7 @@
  inovaTab.dataset.module = 'inova-blocos';
  inovaTab.setAttribute('aria-label', '18 Inova Blocos — Testes');
  inovaTab.setAttribute('aria-controls', 'inova-blocos');
- inovaTab.innerHTML = '<img alt="" class="itop-tab-art" src="capas/menu-bronze-inova-blocos.webp"><span class="step-ball" aria-hidden="true">18</span><span class="itop-nav-label">Inova Blocos — Testes</span><span class="itop-inova-tests-label" aria-hidden="true">Testes</span>';
+ inovaTab.innerHTML = '<img alt="" class="itop-tab-art" src="capas/menu-bronze-inova-blocos.webp"><span class="step-ball" aria-hidden="true">18</span><span class="itop-nav-label">Inova Blocos — Testes</span>';
  const moduleList = menu.querySelector('.nav-tabs');
  moduleList.append(inovaTab);
 
@@ -955,7 +955,7 @@
  sync();
 
  const telemedicineScript = document.createElement('script');
- telemedicineScript.src = 'telemedicina.js?v=20261128-ordem';
+ telemedicineScript.src = 'telemedicina.js?v=20261128-artes';
  document.head.append(telemedicineScript);
 })();
 

@@ -242,22 +242,4 @@ html body main .itop-module-menu nav.nav-tabs > button.nav-tab[data-module].acti
   body > header[data-itop-tarja-loading]::after {
     visibility: hidden;
   }
-
-  html body main .itop-module-menu nav.nav-tabs > button[data-module="inova-blocos"] {
-    aspect-ratio: auto !important;
-  }
-
-  html body main .itop-module-menu nav.nav-tabs > button[data-module="inova-blocos"] > img.itop-tab-art {
-    position: static !important;
-    height: auto !important;
-  }
-
-  .itop-inova-tests-label {
-    display: block;
-    padding: 4px 6px;
-    background: #050505;
-    color: #fff;
-    font: 600 clamp(11px, 1vw, 14px)/1.25 system-ui, sans-serif;
-    text-align: center;
-  }
 }
