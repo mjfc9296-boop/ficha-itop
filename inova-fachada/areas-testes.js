@@ -12,8 +12,8 @@ const cotacao = (pedido,i) => '<fieldset><legend>Pedido ' + pedido + ' · Cotaç
  campo('Fornecedor','<input name="fornecedor' + i + '" maxlength="160" required>') +
  '<div class="inova-precos-sc inova-dados-cotacao">' +
  campo('Unidade','<select name="unidade' + i + '">' + opcoes(unidades) + '</select>') +
- campo('Unid Embalagem','<input name="unidades' + i + '" type="number" value="1" min="0.001" max="999999999.999" step="0.001" required>') +
- campo('Preço unitário (embalagem)','<input name="cotacao' + i + '" type="number" min="0.01" max="9999999999.99" step="0.01" required>') +
+ campo('UNID EMB','<input name="unidades' + i + '" type="number" value="1" min="0.001" max="999999999.999" step="0.001" required>') +
+ campo('PÇ UN EMB','<input name="cotacao' + i + '" type="number" min="0.01" max="9999999999.99" step="0.01" required>') +
  campo('Total','<output data-total-cotacao="' + i + '">R$ 0,00</output>') + '</div>' +
  campo('Link do fornecedor','<input name="url' + i + '" type="url" maxlength="2048" placeholder="https://">') + '</fieldset>';
 
