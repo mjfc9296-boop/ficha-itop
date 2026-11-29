@@ -37,13 +37,13 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
  }
 
 
- let view = 'cotacao';
+ let view = '';
  if (area === 'compras') {
   host.innerHTML = '<nav class="inova-compras-nav" aria-label="Compras">' +
-   botao('Cotação','data-view="cotacao" aria-pressed="true"') +
+   botao('Cotação','data-view="cotacao" aria-pressed="false"') +
    botao('Lista de cotações','data-view="lista" aria-pressed="false"') +
    botao('Atendidas','data-view="atendidas" aria-pressed="false"') +
-   '</nav><form class="inova-compras"><div class="inova-cabecalho-sc">' +
+   '</nav><form class="inova-compras" hidden><div class="inova-cabecalho-sc">' +
    campo('Empresa','<input name="empresa" maxlength="160" required>') +
    campo('CNPJ','<input name="cnpj" inputmode="numeric" maxlength="18" required>') +
    campo('Contato','<input name="contato" maxlength="160" required>') +
