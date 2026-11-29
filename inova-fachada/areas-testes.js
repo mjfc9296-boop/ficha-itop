@@ -1,5 +1,17 @@
 
 const tipos = ['EPS', 'EPI', 'Insumos', 'Patrimonial'];
+const classesEstoque = {
+ PA:'Produto acabado', MP:'Matéria-prima', INS:'Insumo', MR:'Mercadoria para revenda',
+ MC:'Material de uso e consumo', IMOB:'Patrimônio imobilizado', EPI:'Equipamento de proteção individual'
+};
+const classePorTipo = {EPS:'MP',EPI:'EPI',Insumos:'INS',Patrimonial:'IMOB'};
+function classeEstoque(produto) {
+ const tipo = classePorTipo[produto.tipo];
+ if (tipo) return tipo;
+ // Os SKUs 01–09 da relação de estoque foram identificados como produtos acabados.
+ return /^0[1-9]$/.test(produto.codigo) ? 'PA' : '';
+}
+
 const unidades = ['Unidade', 'Pacote', 'Maço', 'Caixa', 'Par', 'Kit', 'Rolo', 'Saco', 'Kg', 'Metro', 'Litro'];
 const pastas = ['Favoritos', 'Recentes', 'Compras', 'Comercial', 'Lixeira'];
 const tabela = 'inova_testes_solicitacoes';
@@ -365,12 +377,16 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    if(!isCurrent() || !destino.isConnected)return;
    mensagem.textContent=rows.length?'':'Nenhum produto cadastrado.';
    if(!rows.length)return;
-   const t=document.createElement('table');t.className='inova-tabela-sc';
+   const t=document.createElement('table');t.className='inova-tabela-sc inova-tabela-estoque';
    t.innerHTML='<thead><tr>'+['SKU','Descrição','Tipo','Físico','Reservado','Disponível','Mínimo','Situação','Ações'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody></tbody>';
    const fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
    rows.slice().sort((a,b)=>Number(abaixoMinimo(b))-Number(abaixoMinimo(a))||a.codigo.localeCompare(b.codigo)).forEach(p=>{
     const tr=t.tBodies[0].insertRow();
-    for(const value of [p.codigo,p.descricao,p.tipo || '—'])tr.insertCell().textContent=value;
+    for(const value of [p.codigo,p.descricao])tr.insertCell().textContent=value;
+    const sigla=classeEstoque(p);
+    const tipo=tr.insertCell();
+    tipo.textContent=sigla || '—';
+    if(sigla)tipo.title=classesEstoque[sigla];
     const number=(key,label)=>{
      const input=document.createElement('input');input.type='number';input.min='0';input.max='999999999.999';input.step='0.001';
      input.value=p[key]??'';input.required=key!=='minimo';input.setAttribute('aria-label',label+' · '+p.codigo);
