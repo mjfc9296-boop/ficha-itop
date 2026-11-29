@@ -1,6 +1,49 @@
 (()=>{
  const menu=document.querySelector('.itop-module-menu'), links=document.querySelector('.itop-link-menu');
  const main=document.querySelector('main'), moduleRail=menu.closest('.itop-work-rail');
+
+ const securityTab = menu.querySelector('[data-module="portaria-seguranca"]');
+ if (!securityTab.querySelector('.step-ball')) {
+  const number = document.createElement('span');
+  number.className = 'step-ball';
+  number.textContent = '11';
+  number.setAttribute('aria-hidden', 'true');
+  securityTab.prepend(number);
+ }
+ securityTab.setAttribute('aria-label', '11 Security');
+
+ const clearCalculator = document.getElementById('limparPacote');
+ const clearPackage = document.createElement('button');
+ clearPackage.id = 'limparPacoteTudo';
+ clearPackage.type = 'button';
+ clearPackage.className = 'clear-button';
+ clearPackage.textContent = 'Limpar tudo';
+ clearCalculator.before(clearPackage);
+ clearCalculator.parentElement.style.setProperty('justify-content', 'center', 'important');
+ clearCalculator.parentElement.style.flexWrap = 'wrap';
+
+ clearPackage.addEventListener('click', () => {
+  const customerName = document.getElementById('pacoteNome');
+  if (customerName.readOnly) {
+   alert('O cabeçalho está vinculado a uma proposta em andamento. Conclua a proposta para iniciar outro atendimento.');
+   return;
+  }
+  if (!confirm('Limpar a calculadora e os dados do cliente do cabeçalho?')) return;
+  for (const suffix of ['Nome', 'Telefone', 'Cidade', 'Vendedor']) {
+   document.getElementById('pacote' + suffix).value = '';
+  }
+  syncCustomer('pacote');
+  for (const row of compactRows) {
+   row.savedPlan = null;
+   row.savedPrice = null;
+   row.sourceIndex = undefined;
+   row.sel.selectedIndex = 0;
+   row.quantity.value = 0;
+   if (row.checkbox) row.checkbox.checked = false;
+  }
+  managedPackageRows.clear();
+  recalc();
+ });
  for (const panel of [menu, links]) {
   panel.style.setProperty('border', '1px solid #fff', 'important');
   panel.style.setProperty('border-radius', '14px', 'important');
