@@ -1,14 +1,15 @@
 
-const tipos = ['Matéria-prima', 'Produto acabado', 'Embalagem', 'EPI', 'Material de consumo', 'Ativo imobilizado'];
+const categoriasEstoque = [["Produto acabado","PA - PRODUTO ACABADO"],["Mercadoria para revenda","REV - MERCADORIA P/ REVENDA"],["Matéria-prima","MP - MATÉRIA PRIMA"],["Embalagem","EMB - EMBALAGEM"],["Material de consumo","MC - MATERIAL DE CONSUMO"],["EPI","EPI - EQUIPAM PROT INDIV"],["Ativo imobilizado","IMO - ATIVO IMOBILIZADO"]];
+const tipos = categoriasEstoque.map(([tipo]) => tipo);
 const tiposAntigos = {EPS:'Matéria-prima',Insumos:'Material de consumo',Patrimonial:'Ativo imobilizado'};
 const categoria = tipo => tiposAntigos[tipo] || tipo;
 const categoriaProduto = p => categoria(p.tipo) || (/^0[1-9]$/.test(p.codigo) ? 'Produto acabado' : '');
 
 const classesEstoque = {
- EMB:'Embalagem', PA:'Produto acabado', MP:'Matéria-prima', INS:'Insumo', MR:'Mercadoria para revenda',
+ EMB:'Embalagem', PA:'Produto acabado', MP:'Matéria-prima', INS:'Insumo', REV:'Mercadoria para revenda',
  MC:'Material de uso e consumo', IMOB:'Patrimônio imobilizado', EPI:'Equipamento de proteção individual'
 };
-const classePorTipo = {'Matéria-prima':'MP','Produto acabado':'PA',Embalagem:'EMB',EPI:'EPI','Material de consumo':'MC','Ativo imobilizado':'IMOB'};
+const classePorTipo = {'Matéria-prima':'MP','Produto acabado':'PA','Mercadoria para revenda':'REV',Embalagem:'EMB',EPI:'EPI','Material de consumo':'MC','Ativo imobilizado':'IMOB'};
 function classeEstoque(produto) {
  const tipo = classePorTipo[categoriaProduto(produto)];
  if (tipo) return tipo;
@@ -544,8 +545,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
  if(area==='estoque') {
   host.classList.add('inova-estoque-categorias');
   host.innerHTML='<nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
-   tipos
-    .map(tipo=>botao(tipo,'data-categoria="'+tipo+'" aria-pressed="false"')).join('')+
+   categoriasEstoque
+    .map(([tipo,rotulo])=>botao(rotulo,'data-categoria="'+tipo+'" aria-pressed="false"')).join('')+
    '</nav><div data-estoque-categoria><p>Selecione uma categoria de estoque.</p></div>';
   const conteudo=host.querySelector('[data-estoque-categoria]');
   const categorias=[...host.querySelectorAll('[data-categoria]')];
