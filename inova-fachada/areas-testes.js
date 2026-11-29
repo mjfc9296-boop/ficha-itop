@@ -90,6 +90,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
  }
  if (area==='cadastros') { void pessoas(host,'cliente');return; }
  let view = '';
+ let situacaoLista = 'pendente';
  if (area === 'compras') {
   host.innerHTML = '<nav class="inova-compras-nav" aria-label="Cadastros de compras">' +
    botao('Fornecedores','data-view="fornecedores" aria-pressed="false"') +
@@ -103,7 +104,11 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    '<div class="inova-compras-nav" data-compras-voltar hidden>' + botao('Voltar para Compras','data-voltar-compras') +
    '</div><div data-compras-extra hidden></div><form class="inova-compras" hidden><div data-pedidos></div><div class="inova-compras-nav">' + botao('Adicionar pedido','data-add') + botao('Criar PDF','data-criar-pdf') +
    '<button class="inova-controle" type="submit">Enviar para aprovação</button></div></form>' +
-   '<h2 data-list-title hidden>Lista de cotações</h2>';
+   '<h2 data-list-title hidden>Lista de cotações</h2>' +
+   '<nav class="inova-filtros-cotacao" aria-label="Situação das cotações" hidden>' +
+    [['pendente','Aguardando'],['aprovada','Aprovadas'],['reprovada','Reprovadas']].map(([estado,nome])=>
+     botao('<span class="inova-status-dot '+estado+'">'+nome+' <span data-total-situacao>0</span></span>','data-situacao-lista="'+estado+'" aria-pressed="'+(estado==='pendente')+'"')
+    ).join('') + '</nav>';
  } else if (area === 'adm') {
   host.innerHTML = '<h2>Aprovação de solicitações de compra</h2><div class="inova-adm-contagens" aria-live="polite"></div>';
  } else {
@@ -184,7 +189,20 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   }
   const tipo = host.querySelector('[data-tipo]')?.value;
   const visiveis = rows.filter(row => tabelaCompras || (!tipo || row.tipo === tipo));
-  const filtradas = visiveis.filter(row => area !== 'compras' || Boolean(row.atendida_em) === (view === 'atendidas'));
+  let filtradas = visiveis;
+  if(area==='compras'){
+   if(view==='atendidas')filtradas=visiveis.filter(row=>Boolean(row.atendida_em));
+   else {
+    const abertas=visiveis.filter(row=>!row.atendida_em);
+    const contagens=contarSituacoes(abertas);
+    for(const controle of host.querySelectorAll('[data-situacao-lista]')){
+     const estado=controle.dataset.situacaoLista;
+     controle.setAttribute('aria-pressed',String(estado===situacaoLista));
+     controle.querySelector('[data-total-situacao]').textContent=contagens[estado];
+    }
+    filtradas=abertas.filter(row=>row.status===situacaoLista);
+   }
+  }
   if (!filtradas.length) lista.textContent = tabelaCompras ? (view === 'atendidas' ? 'Nenhum pedido atendido.' : 'Nenhuma solicitação.') : 'Nenhuma compra aprovada para receber.';
 
   let corpo;
@@ -536,6 +554,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    retorno.hidden=!view;
    const aviso=host.querySelector('[data-estoque-alerta]');aviso.hidden=Boolean(view);
    form.hidden=view!=='cotacao';lista.hidden=!['lista','atendidas'].includes(view);
+   host.querySelector('.inova-filtros-cotacao').hidden=view!=='lista';
    const title=host.querySelector('[data-list-title]');title.hidden=lista.hidden;title.textContent=view==='atendidas'?'Atendidas':'Lista de cotações';
    const extra=host.querySelector('[data-compras-extra]');extra.replaceChildren();
    extra.hidden=!['fornecedores','produto','minimos'].includes(view);
@@ -548,6 +567,12 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   }
   for(const b of host.querySelectorAll('[data-view]'))b.addEventListener('click',()=>abrirCompras(b.dataset.view));
   retorno.querySelector('button').addEventListener('click',()=>abrirCompras(''));
+  for(const controle of host.querySelectorAll('[data-situacao-lista]')){
+   controle.addEventListener('click',()=>{
+    situacaoLista=controle.dataset.situacaoLista;
+    render();
+   });
+  }
   if(rascunho?.length) {
    for(let i=1;i<rascunho.length;i++)addPedido();
    for(const [i,dados] of rascunho.entries()){
