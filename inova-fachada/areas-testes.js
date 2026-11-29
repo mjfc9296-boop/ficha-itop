@@ -15,9 +15,9 @@ const cotacao = (pedido,i) => '<fieldset><legend>Pedido ' + pedido + ' · Cotaç
  campo('Total','<output data-total-cotacao="' + i + '">R$ 0,00</output>') + '</div>' +
  campo('Link do fornecedor','<input name="url' + i + '" type="url" maxlength="2048" placeholder="https://">') + '</fieldset>';
 
-export function mountInovaAreas(panel, area, client, isCurrent) {
+export function mountInovaAreas(panel, area, client, isCurrent, teste) {
  const box = panel.querySelector('.inova-quadro');
- if (!['documentos','compras','estoque'].includes(area)) return;
+ if (!['documentos','compras','estoque','cadastros'].includes(area)) return;
  box.querySelector('.inova-vazio').hidden = true;
  const host = document.createElement('div');
  host.className = 'inova-area';
@@ -37,9 +37,44 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
  }
 
 
+
+ async function pessoas(destino, papel) {
+  destino.innerHTML = '<h2>' + (papel === 'cliente' ? 'Clientes' : 'Fornecedores') + '</h2>' +
+   campo('Buscar por nome, código ou documento','<input type="search">') + '<p role="status"></p><div class="inova-lista-sc"></div>';
+  const busca = destino.querySelector('input');
+  const status = destino.querySelector('p');
+  const lista = destino.querySelector('.inova-lista-sc');
+  const registros = [];
+  try {
+   if (!teste) for (let offset=0; ; offset+=200) {
+    const {data,error}=await client.from('inova_testes_pessoas').select('dados').eq('papel',papel).order('linha').range(offset,offset+199);
+    if(error)throw error;
+    if(!isCurrent() || !destino.isConnected)return;
+    registros.push(...data.map(r=>r.dados));
+    if(data.length<200)break;
+   }
+   const render = () => {
+    const filtro=busca.value.trim().toLocaleLowerCase('pt-BR');
+    const encontrados=registros.filter(p=>['Código','Nome / razão social','Nome fantasia','CPF/CNPJ'].some(k=>String(p[k]||'').toLocaleLowerCase('pt-BR').includes(filtro)));
+    status.textContent=teste ? 'Modo Teste: cadastro real não carregado.' : encontrados.length+' registros';
+    lista.replaceChildren();
+    if(!encontrados.length)return;
+    const tabelaHtml=document.createElement('table'); tabelaHtml.className='inova-tabela-sc';
+    const cols=['Código','Nome / razão social','CPF/CNPJ','Telefone','Cidade','UF'];
+    tabelaHtml.innerHTML='<thead><tr>'+cols.map(k=>'<th scope="col">'+k+'</th>').join('')+'</tr></thead><tbody></tbody>';
+    for(const p of encontrados){const row=tabelaHtml.tBodies[0].insertRow();for(const k of cols)row.insertCell().textContent=p[k]||'—';}
+    lista.append(tabelaHtml);
+   };
+   busca.addEventListener('input',render);render();
+  }catch{status.textContent='Não foi possível carregar o cadastro.';}
+ }
+ if (area==='cadastros') { void pessoas(host,'cliente');return; }
  let view = '';
  if (area === 'compras') {
-  host.innerHTML = '<nav class="inova-compras-nav" aria-label="Compras">' +
+  host.innerHTML = '<nav class="inova-compras-nav" aria-label="Cadastros de compras">' +
+   botao('Fornecedores','data-view="fornecedores" aria-pressed="false"') +
+   botao('Adicionar produto de compra','data-view="produto" aria-pressed="false"') +
+   '</nav><div data-compras-extra hidden></div><nav class="inova-compras-nav" aria-label="Compras">' +
    botao('Cotação','data-view="cotacao" aria-pressed="false"') +
    botao('Lista de cotações','data-view="lista" aria-pressed="false"') +
    botao('Atendidas','data-view="atendidas" aria-pressed="false"') +
@@ -47,7 +82,7 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
    campo('Empresa','<input name="empresa" maxlength="160" required>') +
    campo('CNPJ','<input name="cnpj" inputmode="numeric" maxlength="18" required>') +
    campo('Contato','<input name="contato" maxlength="160" required>') +
-   campo('Solicitante','<input name="solicitante" maxlength="160" required>') +
+   campo('Solicitante','<input name="solicitante" maxlength="160" required>') + campo('Data da cotação','<input name="data_cotacao" type="date" required>') +
    '</div><div data-pedidos></div><div class="inova-compras-nav">' + botao('Adicionar pedido','data-add') +
    '<button class="inova-controle" type="submit">Enviar para aprovação</button></div></form>' +
    '<h2 data-list-title hidden>Lista de cotações</h2>';
@@ -58,7 +93,7 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
  const lista = document.createElement('div'); lista.className='inova-lista-sc'; host.append(lista);
  let rows = [], readVersion = 0;
 
- const storage = client.storage.from('inova-testes-compras');
+ const storage = teste ? null : client.storage.from('inova-testes-compras');
  function anexos(item, row) {
   for(const [tipo, label] of [['nota','Nota fiscal'],['comprovante','Comprovante de pagamento']]){
    const path=row.id+'/'+tipo+'.pdf';
@@ -70,8 +105,11 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
     input.disabled=true;
     try{
      if(file.size>10485760 || file.type!=='application/pdf')throw Error();
-     const {error}=await storage.upload(path,file,{upsert:true,contentType:'application/pdf'});
-     if(error)throw error;
+     if(teste) teste.anexos.set(path,file);
+     else {
+      const {error}=await storage.upload(path,file,{upsert:true,contentType:'application/pdf'});
+      if(error)throw error;
+     }
      alert.textContent=label+' anexado ao '+numero(row.id)+'.';
     }catch{alert.textContent='Não foi possível anexar '+label.toLowerCase()+'. Use PDF de até 10 MB.';}
     finally{input.value='';input.disabled=false;}
@@ -79,8 +117,8 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
    const baixar=document.createElement('button'); baixar.type='button'; baixar.className='inova-controle'; baixar.textContent='Baixar '+label.toLowerCase();
    baixar.addEventListener('click',async()=>{
     try{
-     const {data,error}=await storage.download(path);
-     if(error)throw error;
+     const {data,error}=teste ? {data:teste.anexos.get(path)} : await storage.download(path);
+     if(error || !data)throw error;
      const a=document.createElement('a'); a.href=URL.createObjectURL(data); a.download=numero(row.id)+'-'+tipo+'.pdf'; a.click();
      setTimeout(()=>URL.revokeObjectURL(a.href),10000);
     }catch{alert.textContent=label+' indisponível para este pedido.';}
@@ -88,16 +126,27 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
    item.append(wrapper,baixar);
   }
  }
+
+ async function atualizarPedido(row, valores, condicao) {
+  if (teste) {
+   const pedido=teste.pedidos.find(p=>p.id===row.id && !p.arquivada_em);
+   if(!pedido || (condicao==='pendente' && pedido.status!=='pendente') || (condicao==='atendimento' && pedido.atendida_em))return [];
+   Object.assign(pedido,valores);return [pedido];
+  }
+  let query=client.from(tabela).update(valores).eq('id',row.id).is('arquivada_em',null);
+  if(condicao==='pendente')query=query.eq('status','pendente');
+  if(condicao==='atendimento')query=query.is('atendida_em',null);
+  const {data,error}=await query.select('id');
+  if(error)throw error;
+  return data;
+ }
  function acao(item,row,label,patch,verificar) {
   const b=document.createElement('button'); b.type='button'; b.className='inova-controle'; b.textContent=label;
   b.addEventListener('click',async()=>{
    if(!confirm(label+' '+numero(row.id)+'?'))return;
    b.disabled=true;
    try{
-    let query=client.from(tabela).update(patch()).eq('id',row.id).is('arquivada_em',null);
-    if(verificar)query=query.is('atendida_em',null);
-    const {data,error}=await query.select('id');
-    if(error)throw error;
+    const data=await atualizarPedido(row,patch(),verificar ? 'atendimento' : null);
     alert.textContent=data.length ? numero(row.id)+' atualizada.' : 'O pedido já foi atualizado.';
     await carregar();
    }catch{alert.textContent='Não foi possível atualizar '+numero(row.id)+'.';}
@@ -116,7 +165,7 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
   if(area==='compras' && filtradas.length){
    const tabelaHtml=document.createElement('table');
    tabelaHtml.className='inova-tabela-sc';
-   tabelaHtml.innerHTML='<thead><tr>'+['Número','Item','Previsão','Solicitante','Situação','Fornecedor / ações'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody></tbody>';
+   tabelaHtml.innerHTML='<thead><tr>'+['Número','Item','Data da cotação','Previsão','Solicitante','Situação','Fornecedor / ações'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody></tbody>';
    corpo=tabelaHtml.tBodies[0]; lista.append(tabelaHtml);
   }
   for (const row of filtradas) {
@@ -150,6 +199,7 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
     const tr=corpo.insertRow();
     tr.insertCell().append(codigo);
     tr.insertCell().append(descricao);
+    tr.insertCell().textContent=row.data_cotacao?.split('-').reverse().join('/') || '—';
     tr.insertCell().textContent=row.previsao_entrega?.split('-').reverse().join('/') || '—';
     tr.insertCell().textContent=row.solicitante || '—';
     tr.insertCell().append(status);
@@ -165,8 +215,7 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
        if (!confirm(label + ' ' + numero(row.id) + '?')) return;
        for (const control of item.querySelectorAll('button,select')) control.disabled=true;
        try {
-        const {data,error}=await client.from(tabela).update({status,cotacao_aprovada:status==='aprovada' ? Number(propostas.value) : null}).eq('id',row.id).eq('status','pendente').select('id');
-        if(error)throw error;
+        const data=await atualizarPedido(row,{status,cotacao_aprovada:status==='aprovada' ? Number(propostas.value) : null},'pendente');
         alert.textContent=data.length ? numero(row.id) + ' atualizada.' : 'Esta solicitação já foi decidida.';
         await carregar();
        } catch { alert.textContent='Não foi possível registrar a decisão.'; }
@@ -182,6 +231,10 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
   }
  };
  async function carregar() {
+  if(teste){
+   rows=teste.pedidos.filter(p=>!p.arquivada_em && (area!=='estoque' || p.status==='aprovada')).slice().reverse();
+   render();return;
+  }
   const versao = ++readVersion;
   try {
    const resultado = [];
@@ -212,7 +265,7 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
     '<div class="inova-item-sc">' + campo('Produto','<input name="produto" maxlength="160" required>') +
     campo('Quantidade','<input name="quantidade" type="number" min="0.001" max="999999999.999" step="0.001" required>') +
     campo('Unidade','<select name="unidade">' + opcoes(unidades) + '</select>') +
-    campo('Unidades por embalagem','<input name="unidades_por_embalagem" type="number" value="1" min="0.001" max="999999999.999" step="0.001" required>') +
+    campo('Unid Embalagem','<input name="unidades_por_embalagem" type="number" value="1" min="0.001" max="999999999.999" step="0.001" required>') +
     campo('Preço por embalagem','<input name="preco" type="number" min="0.01" max="9999999999.99" step="0.01" required>') +
     campo('Total','<output data-total>R$ 0,00</output>') + '</div>' +
     '<p data-unidades-totais></p><div class="inova-cotacoes">' + [1,2,3].map(i=>cotacao(n,i)).join('') + '</div>' +
@@ -242,8 +295,13 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
   for (const b of host.querySelectorAll('[data-view]')) b.addEventListener('click', () => {
    view = b.dataset.view;
    for (const control of host.querySelectorAll('[data-view]')) control.setAttribute('aria-pressed',String(control===b));
-   form.hidden = view!=='cotacao'; lista.hidden = !form.hidden;
-   const title=host.querySelector('[data-list-title]'); title.hidden=!form.hidden; title.textContent=view==='atendidas'?'Atendidas':'Lista de cotações';
+
+   form.hidden = view!=='cotacao'; lista.hidden = !['lista','atendidas'].includes(view);
+   const title=host.querySelector('[data-list-title]'); title.hidden=lista.hidden; title.textContent=view==='atendidas'?'Atendidas':'Lista de cotações';
+   const extra=host.querySelector('[data-compras-extra]'); extra.replaceChildren();
+   extra.hidden=!['fornecedores','produto'].includes(view);
+   if(view==='fornecedores')void pessoas(extra,'fornecedor');
+   if(view==='produto')extra.innerHTML=campo('Código do produto de compra','<input maxlength="80" autocomplete="off">');
    alert.textContent=''; if(!lista.hidden)void carregar();
   });
   lista.hidden=true;
@@ -251,7 +309,7 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
    event.preventDefault();
    const submit=form.querySelector('[type="submit"]');
    if(submit.disabled)return;
-   const base=Object.fromEntries(['empresa','cnpj','contato','solicitante'].map(k=>[k,form.elements[k].value.trim()]));
+   const base=Object.fromEntries(['empresa','cnpj','contato','solicitante','data_cotacao'].map(k=>[k,form.elements[k].value.trim()]));
    base.cnpj=base.cnpj.replace(/\D/g,'');
    if(base.cnpj.length!==14 || !base.solicitante){alert.textContent='Confira o CNPJ e o solicitante.';return;}
    const lote=[];
@@ -266,9 +324,16 @@ export function mountInovaAreas(panel, area, client, isCurrent) {
    }
    submit.disabled=true;
    try {
-    const {data,error}=await client.from(tabela).insert(lote).select('id');
-    if(error)throw error;
-    alert.textContent=data.map(r=>numero(r.id)).join(', ')+' — envio concluído.';
+    let data;
+    if(teste){
+     data=lote.map(r=>({...r,id:++teste.sequencia,status:'pendente',total:r.quantidade*r.preco}));
+     teste.pedidos.push(...data);
+    }else{
+     const resposta=await client.from(tabela).insert(lote).select('id');
+     if(resposta.error)throw resposta.error;
+     data=resposta.data;
+    }
+    alert.textContent=data.map(r=>numero(r.id)).join(', ')+(teste ? ' — simulação concluída.' : ' — envio concluído.');
     form.reset(); pedidos.replaceChildren(); contador=0; addPedido();
    } catch {alert.textContent='Não foi possível enviar os pedidos.';}
    finally{submit.disabled=false;}
