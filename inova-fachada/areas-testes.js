@@ -3,6 +3,7 @@ const tipos = ['EPS', 'EPI', 'Insumos', 'Patrimonial'];
 const unidades = ['Unidade', 'Pacote', 'Maço', 'Caixa', 'Par', 'Kit', 'Rolo', 'Saco', 'Kg', 'Metro', 'Litro'];
 const pastas = ['Favoritos', 'Recentes', 'Compras', 'Comercial', 'Lixeira'];
 const tabela = 'inova_testes_solicitacoes';
+const decimal = new Intl.NumberFormat('pt-BR', {minimumFractionDigits:2,maximumFractionDigits:2});
 const moeda = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
 const numero = id => 'SC-' + String(id).padStart(5, '0');
 const botao = (nome, atributo = '') => '<button type="button" class="inova-controle" ' + atributo + '>' + nome + '</button>';
@@ -12,9 +13,9 @@ const cotacao = (pedido,i) => '<fieldset><legend>Pedido ' + pedido + ' · Cotaç
  campo('Fornecedor','<input name="fornecedor' + i + '" maxlength="160" required>') +
  '<div class="inova-precos-sc inova-dados-cotacao">' +
  campo('Unidade','<select name="unidade' + i + '">' + opcoes(unidades) + '</select>') +
- campo('UNID EMB','<input name="unidades' + i + '" type="number" value="1" min="0.001" max="999999999.999" step="0.001" required>') +
- campo('PÇ UN EMB','<input name="cotacao' + i + '" type="number" min="0.01" max="9999999999.99" step="0.01" required>') +
- campo('Total','<output data-total-cotacao="' + i + '">R$ 0,00</output>') + '</div>' +
+ campo('Unid Emb','<input name="unidades' + i + '" type="number" value="1" min="0.001" max="999999999.999" step="0.001" required>') +
+ campo('Prç UN Emb','<input name="cotacao' + i + '" type="number" min="0.01" max="9999999999.99" step="0.01" required>') +
+ campo('Total','<output data-total-cotacao="' + i + '">0,00</output>') + '</div>' +
  campo('Link do fornecedor','<input name="url' + i + '" type="url" maxlength="2048" placeholder="https://">') + '</fieldset>';
 
 export function mountInovaAreas(panel, area, client, isCurrent, teste) {
@@ -88,7 +89,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    campo('CNPJ','<input name="cnpj" inputmode="numeric" maxlength="18" required>') +
    campo('Contato','<input name="contato" maxlength="160" required>') +
    campo('Solicitante','<input name="solicitante" maxlength="160" required>') + campo('Data da cotação','<input name="data_cotacao" type="date" required>') +
-   '</div><div data-pedidos></div><div class="inova-compras-nav">' + botao('Adicionar pedido','data-add') +
+   '</div><div data-pedidos></div><div class="inova-compras-nav">' + botao('Adicionar pedido','data-add') + botao('Criar PDF','data-criar-pdf') +
    '<button class="inova-controle" type="submit">Enviar para aprovação</button></div></form>' +
    '<h2 data-list-title hidden>Lista de cotações</h2>';
  } else if (area === 'adm') {
@@ -295,8 +296,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
   }catch{if(isCurrent())aviso.textContent='Não foi possível consultar os alertas de estoque.';}
  }
  function adicionarProduto(extra, categoria) {
-  extra.innerHTML='<h2>Adicionar produto de compra</h2><form class="inova-compras"><div class="inova-cabecalho-sc">'+
-   campo('Código','<input name="codigo" maxlength="80" required>')+
+  extra.innerHTML='<h2>Adicionar produto de compra</h2><form class="inova-compras"><div class="inova-cabecalho-sc inova-cadastro-produto'+(categoria?' inova-cadastro-categoria':'')+'">'+
+   campo('Código','<input readonly value="Automático (CDE)">')+
    campo('Descrição do produto','<input name="descricao" maxlength="160" required>')+
    (categoria ? '<input type="hidden" name="tipo" value="'+categoria+'">' : campo('Tipo','<select name="tipo">'+opcoes(tipos)+'</select>'))+
    '</div><button class="inova-controle" type="submit">Salvar produto</button><p role="status"></p></form>';
@@ -305,20 +306,23 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    event.preventDefault();
    if(enviar.disabled)return;
    const item=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,v.trim()]));
-   item.codigo=item.codigo.toUpperCase();
-   if(!item.codigo||!item.descricao){mensagem.textContent='Preencha código e descrição.';return;}
+   if(!item.descricao){mensagem.textContent='Preencha a descrição.';return;}
    enviar.disabled=true;
    try {
+    let codigo;
     if(teste){
      const lista=await produtos();
-     if(lista.some(p=>p.codigo===item.codigo)){mensagem.textContent='Código já cadastrado.';return;}
-     lista.push({...item,fisico:0,reservado:0,minimo:null});
+     teste.sequenciaProdutos ??= 0;
+     do {
+      codigo='CDE-'+String(++teste.sequenciaProdutos).padStart(4,'0');
+     } while(lista.some(p=>p.codigo===codigo));
+     lista.push({...item,codigo,fisico:0,reservado:0,minimo:null});
     }else{
-     const {error}=await client.from(catalogo).insert(item);
-     if(error?.code==='23505'){mensagem.textContent='Código já cadastrado.';return;}
+     const {data,error}=await client.from(catalogo).insert(item).select('codigo').single();
      if(error)throw error;
+     codigo=data.codigo;
     }
-    f.reset();mensagem.textContent=teste?'Produto criado apenas na simulação.':'Produto cadastrado.';
+    f.reset();mensagem.textContent=codigo+(teste?' criado apenas na simulação.':' cadastrado.');
    }catch{mensagem.textContent='Não foi possível cadastrar o produto.';}
    finally{enviar.disabled=false;}
   });
@@ -425,7 +429,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    const atualizar = () => {
     const quantidade = Number(get('quantidade'));
     for (const output of pedido.querySelectorAll('[data-total-cotacao]')) {
-     output.value = moeda.format(quantidade * Number(get('cotacao'+output.dataset.totalCotacao)));
+     output.value = decimal.format(quantidade * Number(get('cotacao'+output.dataset.totalCotacao)));
     }
    };
    const unico = pedido.querySelector('[data-unico]');
@@ -463,23 +467,65 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
   retorno.querySelector('button').addEventListener('click',()=>abrirCompras(''));
   abrirCompras('');
   lista.hidden=true;
-  form.addEventListener('submit', async event => {
-   event.preventDefault();
-   const submit=form.querySelector('[type="submit"]');
-   if(submit.disabled)return;
+  function montarLote() {
    const base=Object.fromEntries(['empresa','cnpj','contato','solicitante','data_cotacao'].map(k=>[k,form.elements[k].value.trim()]));
    base.cnpj=base.cnpj.replace(/\D/g,'');
-   if(base.cnpj.length!==14 || !base.solicitante){alert.textContent='Confira o CNPJ e o solicitante.';return;}
+   if(base.cnpj.length!==14 || !base.solicitante){alert.textContent='Confira o CNPJ e o solicitante.';return null;}
    const lote=[];
    for(const [i,pedido] of [...pedidos.children].entries()){
     const get=k=>pedido.querySelector('[name="'+k+'"]').value.trim();
     const unico=pedido.querySelector('[data-unico]').getAttribute('aria-pressed')==='true';
     const cotacoes=Array.from({length:unico?1:3},(_,i)=>({empresa:get('fornecedor'+(i+1)),preco:Number(get('cotacao'+(i+1))),url:get('url'+(i+1)),unidade:get('unidade'+(i+1)),unidades_por_embalagem:Number(get('unidades'+(i+1)))}));
     if(cotacoes.some(q=>!q.empresa || (q.url && !/^https?:\/\//i.test(q.url))) || new Set(cotacoes.map(q=>q.empresa.toLowerCase())).size!==cotacoes.length){
-     alert.textContent='Pedido '+(i+1)+': confira os fornecedores e use links http ou https.';return;
+     alert.textContent='Pedido '+(i+1)+': confira os fornecedores e use links http ou https.';return null;
     }
     lote.push({...base,tipo:get('tipo'),previsao_entrega:get('previsao_entrega'),produto:get('produto'),quantidade:Number(get('quantidade')),unidades_por_embalagem:cotacoes[0].unidades_por_embalagem,unidade:cotacoes[0].unidade,preco:cotacoes[0].preco,fornecedor_unico:unico,cotacoes,observacoes:get('observacoes')});
    }
+   return lote;
+  }
+  form.querySelector('[data-criar-pdf]').addEventListener('click',()=>{
+   if(!form.reportValidity())return;
+   const lote=montarLote();
+   if(!lote)return;
+   try {
+    const PDF=window.jspdf?.jsPDF;
+    if(!PDF)throw Error('Biblioteca PDF indisponível');
+    const doc=new PDF();
+    let y=19;
+    const escrever=(texto,pt=11)=>{
+     doc.setFontSize(pt);
+     for(const linha of doc.splitTextToSize(String(texto),180)){
+      if(y>277){doc.addPage();y=19;}
+      doc.text(linha,15,y);y+=pt*.43+1;
+     }
+    };
+    const primeiro=lote[0];
+    escrever('INOVA BLOCOS | COTAÇÃO DE COMPRA',16);
+    if(teste)escrever('SIMULAÇÃO');
+    escrever(primeiro.empresa+' · CNPJ '+primeiro.cnpj);
+    escrever('Solicitante: '+primeiro.solicitante+' · Contato: '+primeiro.contato);
+    escrever('Data da cotação: '+primeiro.data_cotacao.split('-').reverse().join('/'));
+    for(const [i,pedido] of lote.entries()){
+     y+=5;
+     escrever('Pedido '+(i+1)+' — '+pedido.produto,13);
+     escrever(pedido.tipo+' · Quantidade: '+pedido.quantidade+' · Entrega prevista: '+pedido.previsao_entrega.split('-').reverse().join('/'));
+     for(const [j,cotacao] of pedido.cotacoes.entries()){
+      escrever('Cotação '+(j+1)+' — '+cotacao.empresa);
+      escrever(cotacao.unidade+' · '+cotacao.unidades_por_embalagem+' por embalagem · '+moeda.format(cotacao.preco)+' por embalagem · Total: '+moeda.format(cotacao.preco*pedido.quantidade));
+      if(cotacao.url)escrever(cotacao.url,9);
+     }
+     if(pedido.observacoes)escrever('Observações: '+pedido.observacoes);
+    }
+    doc.save((teste?'simulacao-':'')+'cotacao-inova.pdf');
+    alert.textContent='PDF criado.';
+   } catch {alert.textContent='Não foi possível criar o PDF.';}
+  });
+  form.addEventListener('submit', async event => {
+   event.preventDefault();
+   const submit=form.querySelector('[type="submit"]');
+   if(submit.disabled)return;
+   const lote=montarLote();
+   if(!lote)return;
    submit.disabled=true;
    try {
     let data;
