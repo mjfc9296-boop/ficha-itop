@@ -547,7 +547,10 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   host.classList.add('inova-estoque-categorias');
   host.innerHTML='<nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
    categoriasEstoque
-    .map(([tipo,rotulo])=>botao(rotulo,'data-categoria="'+tipo+'" aria-pressed="false"')).join('')+
+     .map(([tipo,rotulo])=>{
+     const [sigla,nome]=rotulo.split(' - ');
+     return botao('<span class="inova-estoque-sigla">'+sigla+'</span><span class="inova-estoque-nome">'+nome+'</span>','data-categoria="'+tipo+'" aria-pressed="false"');
+    }).join('')+
    '</nav><div data-estoque-categoria><p>Selecione uma categoria de estoque.</p></div>';
   const conteudo=host.querySelector('[data-estoque-categoria]');
   const categorias=[...host.querySelectorAll('[data-categoria]')];
@@ -769,9 +772,9 @@ function contarSituacoes(rows) {
 }
 function aplicarIndicadores(elemento, contagens, detalhado=false) {
  elemento.replaceChildren();
- for(const [status,label] of [['pendente','Aguardando aprovação'],['aprovada','Autorizadas'],['reprovada','Reprovadas']]){
+ for(const [status,label] of [['pendente','Aguardando aprovação']]){
   const count=contagens[status];
-  if(!count && !detalhado)continue;
+  if(!count)continue;
   const grupo=document.createElement('span');grupo.className='inova-adm-grupo';
   grupo.title=label+': '+count;
   for(let i=0;i<Math.min(count,3);i++){
@@ -790,10 +793,9 @@ export async function atualizarIndicadoresAdm(panel,client,teste,isCurrent) {
   let counts;
   if(teste) counts=contarSituacoes(teste.pedidos);
   else{
-   const statuses=['pendente','aprovada','reprovada'];
-   const results=await Promise.all(statuses.map(status=>client.from(tabela).select('id',{count:'exact',head:true}).is('arquivada_em',null).eq('status',status)));
-   if(results.some(r=>r.error))throw Error();
-   counts=Object.fromEntries(statuses.map((status,i)=>[status,results[i].count||0]));
+   const {count,error}=await client.from(tabela).select('id',{count:'exact',head:true}).is('arquivada_em',null).eq('status','pendente');
+   if(error)throw error;
+   counts={pendente:count || 0};
   }
   if(isCurrent())aplicarIndicadores(destino,counts);
  }catch{if(isCurrent())destino.replaceChildren();}
