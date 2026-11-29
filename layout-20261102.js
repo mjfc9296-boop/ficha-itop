@@ -151,9 +151,44 @@
  inovaPanel.className = 'module';
  inovaPanel.id = 'inova-blocos';
  inovaPanel.hidden = true;
- inovaPanel.innerHTML = '<section><button type="button">Voltar para ITOP</button></section>';
+
+ const inovaStyle = document.createElement('style');
+ inovaStyle.textContent = "\n#inova-blocos:not(.active), #inova-blocos[hidden] { display:none!important; }\n#inova-blocos.active:not([hidden]) {\n --lilas:#e9defa; --lilas-forte:#d9c1f3; --texto:#312048; --linha:#e3d9ee;\n position:fixed!important; inset:0!important; z-index:10000;\n display:grid!important; grid-template-columns:218px minmax(0,1fr);\n grid-template-rows:auto minmax(0,1fr); margin:0!important; padding:0!important;\n width:100%!important; max-width:none!important; height:auto!important;\n color:var(--texto); background:#faf8fc!important;\n font: 15px/1.5 system-ui,sans-serif; overflow:hidden;\n}\n#inova-blocos *, #inova-blocos *::before { box-sizing:border-box; }\n#inova-blocos .inova-topo {\n grid-column:1/-1; display:flex; align-items:center; justify-content:space-between;\n gap:12px; padding:14px 24px; background:var(--lilas-forte); border-bottom:1px solid #c9ade4;\n}\n#inova-blocos .inova-marca { display:flex; gap:12px; align-items:center; font-size:19px; font-weight:750; }\n#inova-blocos .inova-simbolo { width:28px; height:28px; display:grid; gap:3px; grid-template-columns:repeat(2,1fr); transform:rotate(-8deg); }\n#inova-blocos .inova-simbolo i { background:#614187; border-radius:3px; }\n#inova-blocos button.inova-controle {\n appearance:none; min-height:42px; margin:0!important; padding:9px 14px!important;\n border:1px solid #c9ade4!important; border-radius:9px!important; box-shadow:none!important;\n background:var(--lilas)!important; color:var(--texto)!important; -webkit-text-fill-color:var(--texto)!important;\n font:650 14px/1.25 system-ui,sans-serif!important; text-align:left; cursor:pointer;\n}\n#inova-blocos button.inova-controle:is(:hover,[aria-current=\"page\"]) { background:var(--lilas-forte)!important; }\n#inova-blocos button.inova-controle:focus-visible { outline:2px solid #614187!important; outline-offset:2px; }\n#inova-blocos .inova-menu { display:flex; flex-direction:column; gap:7px; padding:20px 14px; background:#f3edf9; border-right:1px solid var(--linha); overflow:auto; }\n#inova-blocos .inova-conteudo { min-width:0; overflow:auto; padding:clamp(16px,3vw,42px); }\n#inova-blocos .inova-titulo { margin:0 0 20px!important; color:var(--texto)!important; font:750 clamp(24px,3vw,36px)/1.2 system-ui,sans-serif!important; }\n#inova-blocos .inova-atalhos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:12px; margin-bottom:24px; }\n#inova-blocos .inova-atalhos button { min-height:66px; }\n#inova-blocos .inova-quadro { overflow:hidden; background:#fff!important; margin:0!important; padding:0!important; border:1px solid var(--linha)!important; border-radius:14px!important; box-shadow:none!important; }\n#inova-blocos .inova-tarja { padding:12px 18px; background:var(--lilas); color:var(--texto); font-weight:700; }\n#inova-blocos .inova-vazio { min-height:190px; display:grid; place-items:center; margin:0!important; padding:20px; color:#604d73; text-align:center; }\n#inova-blocos [hidden] { display:none!important; }\n@media(max-width:720px) {\n #inova-blocos.active:not([hidden]) { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); }\n #inova-blocos .inova-menu { flex-direction:row; border-right:0; border-bottom:1px solid var(--linha); padding:10px; }\n #inova-blocos .inova-menu button { white-space:nowrap; }\n #inova-blocos .inova-topo { padding:12px; }\n #inova-blocos .inova-marca { font-size:15px; }\n}\n@media print { #inova-blocos { display:none!important; } }\n";
+ document.head.append(inovaStyle);
+ const inovaAreas = [
+  ['inicio', 'Início'], ['documentos', 'Documentos'], ['compras', 'Compras'],
+  ['comercial', 'Comercial'], ['estoque', 'Estoque'], ['producao', 'Produção'],
+  ['servicos', 'Serviços'], ['cadastros', 'Cadastros']
+ ];
+ const inovaButton = ([id, label]) =>
+  '<button class="inova-controle" type="button" data-inova-area="' + id + '">' + label + '</button>';
+ inovaPanel.innerHTML =
+  '<div class="inova-topo"><div class="inova-marca"><span class="inova-simbolo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
+  '<span>Inova Blocos · Testes</span></div><button class="inova-controle" type="button" data-inova-voltar>Voltar para ITOP</button></div>' +
+  '<nav class="inova-menu" aria-label="Áreas do Inova Blocos">' + inovaAreas.map(inovaButton).join('') + '</nav>' +
+  '<div class="inova-conteudo"><h1 class="inova-titulo">Início</h1><div class="inova-atalhos">' +
+  inovaAreas.filter(([id]) => ['comercial', 'estoque', 'compras', 'producao', 'cadastros'].includes(id)).map(inovaButton).join('') +
+  '</div><section class="inova-quadro"><div class="inova-tarja">Visão geral</div>' +
+  '<p class="inova-vazio">Nenhum conteúdo nesta área.</p></section></div>';
  main.querySelector('.itop-work-content').append(inovaPanel);
- inovaPanel.querySelector('button').addEventListener('click', () => switchModule('sondagem'));
+ const inovaTitulo = inovaPanel.querySelector('.inova-titulo');
+ const inovaTarja = inovaPanel.querySelector('.inova-tarja');
+ const inovaAtalhos = inovaPanel.querySelector('.inova-atalhos');
+ function showInovaArea(id) {
+  const label = inovaAreas.find(([key]) => key === id)[1];
+  inovaTitulo.textContent = label;
+  inovaTarja.textContent = id === 'inicio' ? 'Visão geral' : label;
+  inovaAtalhos.hidden = id !== 'inicio';
+  for (const button of inovaPanel.querySelectorAll('.inova-menu button')) {
+   button.setAttribute('aria-current', button.dataset.inovaArea === id ? 'page' : 'false');
+  }
+ }
+ showInovaArea('inicio');
+ inovaPanel.addEventListener('click', event => {
+  const control = event.target.closest('button');
+  if (control?.hasAttribute('data-inova-voltar')) switchModule('sondagem');
+  else if (control?.dataset.inovaArea) showInovaArea(control.dataset.inovaArea);
+ });
  inovaTab.addEventListener('click', () => {
   if (!inovaTab.hidden) switchModule(inovaPanel.id);
  });
