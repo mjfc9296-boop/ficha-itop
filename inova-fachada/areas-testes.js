@@ -327,16 +327,22 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
       botao.type='button';
       botao.className='inova-cotacao-compacta';
       botao.textContent='COT'+(i+1);
+      const destacarCotacao = (controle, selecionada) => {
+       controle.setAttribute('aria-expanded', String(selecionada));
+       controle.style.setProperty('background', selecionada ? '#6d3ae0' : '#009ca6', 'important');
+       controle.style.setProperty('color', '#fff', 'important');
+       controle.style.setProperty('-webkit-text-fill-color', '#fff', 'important');
+      };
       botao.setAttribute('aria-label','Cotação '+(i+1)+' de '+numero(row.id));
       botao.setAttribute('aria-controls',painelCotacao.id);
-      botao.setAttribute('aria-expanded','false');
+      destacarCotacao(botao,false);
       botao.addEventListener('click',()=>{
        const abrir=botao.getAttribute('aria-expanded')!=='true';
-       for(const controle of seletores.querySelectorAll('.inova-cotacao-compacta'))controle.setAttribute('aria-expanded','false');
+       for(const controle of seletores.querySelectorAll('.inova-cotacao-compacta'))destacarCotacao(controle,false);
        painelCotacao.replaceChildren();
        painelCotacao.hidden=!abrir;
        if(!abrir)return;
-       botao.setAttribute('aria-expanded','true');
+       destacarCotacao(botao,true);
        const resumo=document.createElement('p');
        const entrega=q.previsao_entrega || row.previsao_entrega;
        resumo.textContent=[

@@ -201,7 +201,7 @@
   if (inovaPanel.hidden || !inovaPanel.classList.contains('active')) return;
   const version = ++versaoIndicadores;
   const current = () => version === versaoIndicadores && !inovaPanel.hidden && inovaPanel.classList.contains('active');
-  import('./inova-fachada/areas-testes.js?v=20261129-estoque-adm')
+  import('./inova-fachada/areas-testes.js?v=20261129-comercial')
    .then(({atualizarIndicadoresAdm,atualizarAlertasCompras}) => {
     if(current()) return Promise.all([
      atualizarIndicadoresAdm(inovaPanel,window.itopAuthClient,simulacao,current),
@@ -255,10 +255,19 @@
   inovaPanel.querySelector('.inova-area')?.remove();
   empty.hidden = false;
   empty.textContent = 'Nenhum conteúdo nesta área.';
+  if (id === 'comercial') {
+   empty.textContent = 'Carregando…';
+   const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
+   import('./inova-fachada/comercial-testes.js?v=20261129-comercial')
+    .then(({mountComercial}) => {
+     if (current()) return mountComercial(inovaPanel, window.itopAuthClient, current, simulacao);
+    })
+    .catch(() => { if (current()) empty.textContent = 'Não foi possível abrir o Comercial.'; });
+  }
   if (['documentos','compras','estoque','cadastros','adm'].includes(id)) {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
-   import('./inova-fachada/areas-testes.js?v=20261129-estoque-adm')
+   import('./inova-fachada/areas-testes.js?v=20261129-comercial')
     .then(({ mountInovaAreas }) => {
      if (current()) mountInovaAreas(inovaPanel, id, window.itopAuthClient, current, simulacao, rascunho);
     })
@@ -267,7 +276,8 @@
   const label = inovaAreas.find(([key]) => key === id)[1];
   inovaTitulo.textContent = label;
   inovaTarjaNome.textContent = id === 'inicio' ? 'Visão geral' : label;
-  const tarjaCompacta = id === 'compras' || id === 'estoque';
+  const tarjaCompacta = id === 'compras' || id === 'estoque' || id === 'comercial';
+  inovaPanel.classList.toggle('inova-compras-aberta',id === 'compras');
   inovaPanel.classList.toggle('inova-tarja-compacta',tarjaCompacta);
   inovaTitulo.hidden=tarjaCompacta;
   (tarjaCompacta?inovaTarja:faixaControles).append(acoesTopo);
