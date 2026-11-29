@@ -1,12 +1,16 @@
 
-const tipos = ['EPS', 'EPI', 'Insumos', 'Patrimonial'];
+const tipos = ['Matéria-prima', 'Produto acabado', 'Embalagem', 'EPI', 'Material de consumo', 'Ativo imobilizado'];
+const tiposAntigos = {EPS:'Matéria-prima',Insumos:'Material de consumo',Patrimonial:'Ativo imobilizado'};
+const categoria = tipo => tiposAntigos[tipo] || tipo;
+const categoriaProduto = p => categoria(p.tipo) || (/^0[1-9]$/.test(p.codigo) ? 'Produto acabado' : '');
+
 const classesEstoque = {
- PA:'Produto acabado', MP:'Matéria-prima', INS:'Insumo', MR:'Mercadoria para revenda',
+ EMB:'Embalagem', PA:'Produto acabado', MP:'Matéria-prima', INS:'Insumo', MR:'Mercadoria para revenda',
  MC:'Material de uso e consumo', IMOB:'Patrimônio imobilizado', EPI:'Equipamento de proteção individual'
 };
-const classePorTipo = {EPS:'MP',EPI:'EPI',Insumos:'INS',Patrimonial:'IMOB'};
+const classePorTipo = {'Matéria-prima':'MP','Produto acabado':'PA',Embalagem:'EMB',EPI:'EPI','Material de consumo':'MC','Ativo imobilizado':'IMOB'};
 function classeEstoque(produto) {
- const tipo = classePorTipo[produto.tipo];
+ const tipo = classePorTipo[categoriaProduto(produto)];
  if (tipo) return tipo;
  // Os SKUs 01–09 da relação de estoque foram identificados como produtos acabados.
  return /^0[1-9]$/.test(produto.codigo) ? 'PA' : '';
@@ -100,6 +104,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    botao('Cotação','data-view="cotacao" aria-pressed="false"') +
    botao('Lista de cotações','data-view="lista" aria-pressed="false"') +
    botao('Atendidas','data-view="atendidas" aria-pressed="false"') +
+   botao('Compras finalizadas','data-view="finalizadas" aria-pressed="false"') +
    '</nav><div data-estoque-alerta role="status"></div>' +
    '<div class="inova-compras-nav" data-compras-voltar hidden>' + botao('Voltar para Compras','data-voltar-compras') +
    '</div><div data-compras-extra hidden></div><form class="inova-compras" hidden><div data-pedidos></div><div class="inova-compras-nav">' + botao('Adicionar pedido','data-add') + botao('Criar PDF','data-criar-pdf') +
@@ -123,11 +128,16 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   for(const [tipo, label] of [['nota','Nota fiscal'],['comprovante','Comprovante de pagamento']]){
    const path=row.id+'/'+tipo+'.pdf';
    const input=document.createElement('input'); input.type='file'; input.accept='application/pdf,.pdf';
-   const wrapper=document.createElement('label'); wrapper.textContent=label+' (PDF)'; wrapper.append(input);
+   input.hidden=true;
+   const anexar=document.createElement('button');
+   anexar.type='button';anexar.className='inova-controle';
+   anexar.textContent=tipo==='nota'?'Anexar NF':'Comp. pagam.';
+   anexar.setAttribute('aria-label','Anexar '+label.toLowerCase()+' (opcional)');
+   anexar.addEventListener('click',()=>input.click());
    input.addEventListener('change',async()=>{
     const file=input.files[0];
     if(!file)return;
-    input.disabled=true;
+    input.disabled=anexar.disabled=true;
     try{
      if(file.size>10485760 || file.type!=='application/pdf')throw Error();
      if(teste) teste.anexos.set(path,file);
@@ -137,9 +147,9 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
      }
      alert.textContent=label+' anexado ao '+numero(row.id)+'.';
     }catch{alert.textContent='Não foi possível anexar '+label.toLowerCase()+'. Use PDF de até 10 MB.';}
-    finally{input.value='';input.disabled=false;}
+    finally{input.value='';input.disabled=anexar.disabled=false;}
    });
-   const baixar=document.createElement('button'); baixar.type='button'; baixar.className='inova-controle'; baixar.textContent='Baixar '+label.toLowerCase();
+   const baixar=document.createElement('button'); baixar.type='button'; baixar.className='inova-controle'; baixar.textContent='↓'; baixar.title='Baixar '+label.toLowerCase(); baixar.setAttribute('aria-label',baixar.title);
    baixar.addEventListener('click',async()=>{
     try{
      const {data,error}=teste ? {data:teste.anexos.get(path)} : await storage.download(path);
@@ -148,7 +158,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
      setTimeout(()=>URL.revokeObjectURL(a.href),10000);
     }catch{alert.textContent=label+' indisponível para este pedido.';}
    });
-   item.append(wrapper,baixar);
+   const grupo=document.createElement('div');grupo.className='inova-anexo-compacto';grupo.append(anexar,input,baixar);item.append(grupo);
   }
  }
 
@@ -165,8 +175,12 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   if(error)throw error;
   return data;
  }
- function acao(item,row,label,patch,verificar) {
+ function acao(item,row,label,patch,verificar,lixeira=false) {
   const b=document.createElement('button'); b.type='button'; b.className='inova-controle'; b.textContent=label;
+  if(lixeira){
+   b.classList.add('inova-lixeira');b.title=label;b.setAttribute('aria-label',label+' '+numero(row.id));
+   b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6"/></svg>';
+  }
   b.addEventListener('click',async()=>{
    if(!confirm(label+' '+numero(row.id)+'?'))return;
    b.disabled=true;
@@ -180,6 +194,55 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   });
   item.append(b);
  }
+
+ function finalizarCompra(seletores,painel,row,cotacao) {
+  const b=document.createElement('button');
+  b.type='button';b.className='inova-controle';b.textContent='Compra finalizada';
+  const entrada=document.createElement('div');entrada.className='inova-cotacao-detalhe';entrada.hidden=true;
+  painel.after(entrada);
+  b.addEventListener('click',async()=>{
+   if(!entrada.hidden){entrada.hidden=true;return;}
+   entrada.hidden=false;entrada.textContent='Consultando estoque…';b.disabled=true;
+   try{
+    const estoque=(await produtos()).filter(p=>categoriaProduto(p)===categoria(row.tipo));
+    if(!isCurrent() || !entrada.isConnected)return;
+    entrada.replaceChildren();
+    if(!estoque.length){entrada.textContent='Cadastre o produto na categoria '+categoria(row.tipo)+' antes de finalizar.';return;}
+    const label=document.createElement('label');label.textContent='SKU de destino';
+    const select=document.createElement('select');select.add(new Option('Selecione o item',''));
+    for(const p of estoque)select.add(new Option(p.codigo+' · '+p.descricao,p.codigo));
+    label.append(select);
+    const quantidade=Number(row.quantidade)*Number(cotacao?.unidades_por_embalagem ?? row.unidades_por_embalagem ?? 1);
+    const resumo=document.createElement('p');resumo.textContent='Entrada prevista: '+quantidade.toLocaleString('pt-BR')+' unidades.';
+    const confirmar=document.createElement('button');confirmar.type='button';confirmar.className='inova-controle';confirmar.textContent='Confirmar recebimento';
+    confirmar.addEventListener('click',async()=>{
+     if(!select.value){select.focus();return;}
+     const destino=select.value;
+     if(!confirm('Confirmar a entrada em estoque da '+numero(row.id)+' no SKU '+destino+'?'))return;
+     confirmar.disabled=true;select.disabled=true;
+     try{
+      if(teste){
+       const pedido=teste.pedidos.find(p=>p.id===row.id);
+       if(!pedido || pedido.arquivada_em || pedido.finalizada_em || !pedido.atendida_em || pedido.status!=='aprovada')throw Error('Pedido indisponível para recebimento.');
+       if(quantidade<=0 || Math.abs(quantidade-Math.round(quantidade*1000)/1000)>1e-9)throw Error('Quantidade inválida para o estoque.');
+       const produto=estoque.find(p=>p.codigo===destino);
+       produto.fisico=Number(produto.fisico)+quantidade;
+       Object.assign(pedido,{finalizada_em:new Date().toISOString(),estoque_codigo:destino,estoque_quantidade:quantidade});
+      }else{
+       const {error}=await client.rpc('inova_testes_finalizar_compra',{p_id:row.id,p_codigo:destino});
+       if(error)throw error;
+      }
+      alert.textContent=numero(row.id)+(teste?' finalizada na simulação.':' finalizada e lançada no estoque.');
+      notificar();await carregar();
+     }catch(e){alert.textContent=e.message || 'Não foi possível finalizar esta compra.';}
+     finally{confirmar.disabled=false;select.disabled=false;}
+    });
+    entrada.append(label,resumo,confirmar);
+   }catch{entrada.textContent='Não foi possível consultar o estoque.';}
+   finally{b.disabled=false;}
+  });
+  seletores.append(b);
+ }
  const tabelaCompras = area === 'compras' || area === 'adm';
  const notificar = () => panel.dispatchEvent(new Event('inova:solicitacoes'));
  const render = () => {
@@ -191,7 +254,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   const visiveis = rows.filter(row => tabelaCompras || (!tipo || row.tipo === tipo));
   let filtradas = visiveis;
   if(area==='compras'){
-   if(view==='atendidas')filtradas=visiveis.filter(row=>Boolean(row.atendida_em));
+   if(view==='atendidas')filtradas=visiveis.filter(row=>row.atendida_em && !row.finalizada_em);
+   else if(view==='finalizadas')filtradas=visiveis.filter(row=>Boolean(row.finalizada_em));
    else {
     const contagens=contarSituacoes(visiveis);
     for(const controle of host.querySelectorAll('[data-situacao-lista]')){
@@ -202,7 +266,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
     filtradas=visiveis.filter(row=>row.status===situacaoLista);
    }
   }
-  if (!filtradas.length) lista.textContent = tabelaCompras ? (view === 'atendidas' ? 'Nenhum pedido atendido.' : 'Nenhuma solicitação.') : 'Nenhuma compra aprovada para receber.';
+  if (!filtradas.length) lista.textContent = tabelaCompras ? (view === 'finalizadas' ? 'Nenhuma compra finalizada.' : view === 'atendidas' ? 'Nenhum pedido atendido.' : 'Nenhuma solicitação.') : 'Nenhuma compra aprovada para receber.';
 
   let corpo;
   if(tabelaCompras && filtradas.length){
@@ -221,12 +285,12 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    const descricao = document.createElement('span');
    const aprovada = row.cotacoes[row.cotacao_aprovada];
    const referencia = aprovada || row.cotacoes[0];
-   descricao.textContent = [row.produto, row.quantidade + ' ' + (referencia?.unidade || row.unidade), (row.quantidade*(referencia?.unidades_por_embalagem || row.unidades_por_embalagem || 1)).toLocaleString('pt-BR') + ' unidades', row.tipo, moeda.format(aprovada ? aprovada.preco * row.quantidade : row.total)].join(' · ');
+   descricao.textContent = [row.produto, row.quantidade + ' ' + (referencia?.unidade || row.unidade), (row.quantidade*(referencia?.unidades_por_embalagem || row.unidades_por_embalagem || 1)).toLocaleString('pt-BR') + ' unidades', categoria(row.tipo), moeda.format(aprovada ? aprovada.preco * row.quantidade : row.total)].join(' · ');
    if(!tabelaCompras) item.append(descricao);
    if (tabelaCompras) {
     const status = document.createElement('span');
     status.textContent = {pendente:'Aguardando aprovação',aprovada:'Autorizada',reprovada:'Reprovada'}[row.status];
-    status.textContent = row.atendida_em ? 'Autorizada · Atendida' : status.textContent;
+    status.textContent = row.finalizada_em ? 'Compra finalizada' : row.atendida_em ? 'Autorizada · Atendida' : status.textContent;
     status.className = 'inova-status-dot '+row.status;
     const detalhe = document.createElement('p');
     detalhe.textContent = row.observacoes ? 'Observações: '+row.observacoes : '';
@@ -266,7 +330,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
       botao.setAttribute('aria-expanded','false');
       botao.addEventListener('click',()=>{
        const abrir=botao.getAttribute('aria-expanded')!=='true';
-       for(const controle of seletores.children)controle.setAttribute('aria-expanded','false');
+       for(const controle of seletores.querySelectorAll('.inova-cotacao-compacta'))controle.setAttribute('aria-expanded','false');
        painelCotacao.replaceChildren();
        painelCotacao.hidden=!abrir;
        if(!abrir)return;
@@ -286,10 +350,15 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
     }
     item.prepend(cotacoesCompactas);
     if(area==='compras' && row.status==='aprovada' && !row.atendida_em) acao(item,row,'Marcar como atendida',()=>({atendida_em:new Date().toISOString()}),true);
-    if(area==='compras' && row.atendida_em) anexos(item,row);
-    if(area==='compras') acao(item,row,'Apagar pedido',()=>({arquivada_em:new Date().toISOString()}));
+    if(area==='compras' && row.status==='aprovada') anexos(seletores,row);
+    if(area==='compras' && row.atendida_em && !row.finalizada_em) finalizarCompra(seletores,painelCotacao,row,referencia);
+    if(row.finalizada_em){
+     const entrada=document.createElement('p');entrada.textContent='Entrada: '+row.estoque_quantidade+' un. · SKU '+row.estoque_codigo;item.append(entrada);
+    }
     const tr=corpo.insertRow();
-    tr.insertCell().append(codigo);
+    const identificacao=document.createElement('div');identificacao.className='inova-numero-pedido';
+    if(!row.finalizada_em)acao(identificacao,row,'Apagar pedido',()=>({arquivada_em:new Date().toISOString()}),false,true);
+    identificacao.append(codigo);tr.insertCell().append(identificacao);
     tr.insertCell().append(descricao);
     tr.insertCell().textContent=row.data_cotacao?.split('-').reverse().join('/') || '—';
     if(area==='compras') {
@@ -421,7 +490,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   extra.innerHTML='<h2>'+(categoria ? 'Itens de '+categoria : 'Estoque mínimo')+'</h2><p role="status">Carregando…</p><div class="inova-lista-sc"></div>';
   const mensagem=extra.querySelector('p'), destino=extra.querySelector('.inova-lista-sc');
   try{
-   const rows=(await produtos()).filter(p=>!categoria || p.tipo===categoria);
+   const rows=(await produtos()).filter(p=>!categoria || categoriaProduto(p)===categoria);
    if(!isCurrent() || !destino.isConnected)return;
    mensagem.textContent=rows.length?'':'Nenhum produto cadastrado.';
    if(!rows.length)return;
@@ -475,8 +544,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
  if(area==='estoque') {
   host.classList.add('inova-estoque-categorias');
   host.innerHTML='<nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
-   ['EPS','EPI','Patrimonial','Insumos']
-    .map(tipo=>botao(tipo==='Insumos'?'INSUMOS':tipo.toUpperCase(),'data-categoria="'+tipo+'" aria-pressed="false"')).join('')+
+   tipos
+    .map(tipo=>botao(tipo,'data-categoria="'+tipo+'" aria-pressed="false"')).join('')+
    '</nav><div data-estoque-categoria><p>Selecione uma categoria de estoque.</p></div>';
   const conteudo=host.querySelector('[data-estoque-categoria]');
   const categorias=[...host.querySelectorAll('[data-categoria]')];
@@ -548,9 +617,9 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    for(const menu of menuCompras)menu.hidden=Boolean(view);
    retorno.hidden=!view;
    const aviso=host.querySelector('[data-estoque-alerta]');aviso.hidden=Boolean(view);
-   form.hidden=view!=='cotacao';lista.hidden=!['lista','atendidas'].includes(view);
+   form.hidden=view!=='cotacao';lista.hidden=!['lista','atendidas','finalizadas'].includes(view);
    host.querySelector('.inova-filtros-cotacao').hidden=view!=='lista';
-   const title=host.querySelector('[data-list-title]');title.hidden=lista.hidden;title.textContent=view==='atendidas'?'Atendidas':'Lista de cotações';
+   const title=host.querySelector('[data-list-title]');title.hidden=lista.hidden;title.textContent=view==='finalizadas'?'Compras finalizadas':view==='atendidas'?'Atendidas':'Lista de cotações';
    const extra=host.querySelector('[data-compras-extra]');extra.replaceChildren();
    extra.hidden=!['fornecedores','produto','minimos'].includes(view);
    if(view==='fornecedores')void pessoas(extra,'fornecedor');
