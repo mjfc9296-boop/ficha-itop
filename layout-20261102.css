@@ -227,6 +227,22 @@ html body main .itop-module-menu nav.nav-tabs > button.nav-tab[data-module].acti
     pointer-events: none;
   }
 
+  /* As capas já incluem o aro laranja. O número indica o módulo ativo. */
+  html body main .itop-work-rail .itop-module-menu nav.nav-tabs > button.nav-tab[data-module] {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transition: none !important;
+  }
+
+  html body main .itop-module-menu nav.nav-tabs > button.nav-tab[data-module] > .step-ball {
+    box-shadow: none !important;
+  }
+
+  body > header[data-itop-tarja-loading]::after {
+    visibility: hidden;
+  }
+
   html body main .itop-module-menu nav.nav-tabs > button[data-module="inova-blocos"] {
     aspect-ratio: auto !important;
   }

@@ -15,7 +15,7 @@ export function alinharTarjas(menu, links) {
   canvas.hidden = true;
   header.prepend(canvas);
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) { delete header.dataset.itopTarjaLoading; return; }
   const imagens = new Map();
   let frame;
   function agendar() {
@@ -24,15 +24,25 @@ export function alinharTarjas(menu, links) {
   }
   function desenhar() {
     const id = document.querySelector('main .module.active:not([hidden])')?.id;
-    if (!Object.hasOwn(centros,id)) { canvas.hidden = true; return; }
+    if (!Object.hasOwn(centros,id)) {
+      delete header.dataset.itopTarjaLoading;
+      canvas.hidden = true;
+      return;
+    }
     if (!imagens.has(id)) {
       const imagem = new Image();
       imagens.set(id,imagem);
-      imagem.onload = agendar;
+      imagem.onload = imagem.onerror = agendar;
       imagem.src = new URL('tarja-20261128-' + id + '.webp',import.meta.url);
     }
     const imagem = imagens.get(id);
-    if (!imagem.complete || !imagem.naturalWidth) { canvas.hidden = true; return; }
+    if (!imagem.complete) {
+      header.dataset.itopTarjaLoading = '';
+      canvas.hidden = true;
+      return;
+    }
+    delete header.dataset.itopTarjaLoading;
+    if (!imagem.naturalWidth) { canvas.hidden = true; return; }
     canvas.hidden = false;
     const box = canvas.getBoundingClientRect();
     if (!box.width || !box.height) return;
