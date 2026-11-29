@@ -46,7 +46,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
   const lista = destino.querySelector('.inova-lista-sc');
   const registros = [];
   try {
-   if (!teste) for (let offset=0; ; offset+=200) {
+   for (let offset=0; ; offset+=200) {
     const {data,error}=await client.from('inova_testes_pessoas').select('dados').eq('papel',papel).order('linha').range(offset,offset+199);
     if(error)throw error;
     if(!isCurrent() || !destino.isConnected)return;
@@ -56,7 +56,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    const render = () => {
     const filtro=busca.value.trim().toLocaleLowerCase('pt-BR');
     const encontrados=registros.filter(p=>['Código','Nome / razão social','Nome fantasia','CPF/CNPJ'].some(k=>String(p[k]||'').toLocaleLowerCase('pt-BR').includes(filtro)));
-    status.textContent=teste ? 'Modo Teste: cadastro real não carregado.' : encontrados.length+' registros';
+    status.textContent=encontrados.length+' registros';
     lista.replaceChildren();
     if(!encontrados.length)return;
     const tabelaHtml=document.createElement('table'); tabelaHtml.className='inova-tabela-sc';
@@ -74,11 +74,14 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
   host.innerHTML = '<nav class="inova-compras-nav" aria-label="Cadastros de compras">' +
    botao('Fornecedores','data-view="fornecedores" aria-pressed="false"') +
    botao('Adicionar produto de compra','data-view="produto" aria-pressed="false"') +
-   '</nav><div data-compras-extra hidden></div><nav class="inova-compras-nav" aria-label="Compras">' +
+   botao('Estoque mínimo','data-view="minimos" aria-pressed="false"') +
+   '</nav><nav class="inova-compras-nav" aria-label="Compras">' +
    botao('Cotação','data-view="cotacao" aria-pressed="false"') +
    botao('Lista de cotações','data-view="lista" aria-pressed="false"') +
    botao('Atendidas','data-view="atendidas" aria-pressed="false"') +
-   '</nav><form class="inova-compras" hidden><div class="inova-cabecalho-sc">' +
+   '</nav><div data-estoque-alerta role="status"></div>' +
+   '<div class="inova-compras-nav" data-compras-voltar hidden>' + botao('Voltar para Compras','data-voltar-compras') +
+   '</div><div data-compras-extra hidden></div><form class="inova-compras" hidden><div class="inova-cabecalho-sc">' +
    campo('Empresa','<input name="empresa" maxlength="160" required>') +
    campo('CNPJ','<input name="cnpj" inputmode="numeric" maxlength="18" required>') +
    campo('Contato','<input name="contato" maxlength="160" required>') +
@@ -251,6 +254,112 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
   } catch { if(isCurrent() && versao===readVersion)alert.textContent='Não foi possível carregar as solicitações.'; }
  }
 
+
+ const catalogo = 'inova_testes_produtos_compra';
+ const abaixoMinimo = p => Number(p.fisico)-Number(p.reservado)<0 ||
+  (p.minimo !== null && Number(p.fisico)-Number(p.reservado)<Number(p.minimo));
+ let produtosTestePromise;
+ async function produtos() {
+  if(teste?.produtos)return teste.produtos;
+  const ler = async () => {
+   const encontrados=[];
+   for(let i=0; ; i+=200){
+    const {data,error}=await client.from(catalogo).select('*').order('codigo').range(i,i+199);
+    if(error)throw error;
+    encontrados.push(...data);
+    if(data.length<200)return encontrados;
+   }
+  };
+  if(!teste)return ler();
+  produtosTestePromise ??= ler().then(rows=>teste.produtos ??= rows).catch(error=>{produtosTestePromise=null;throw error;});
+  return produtosTestePromise;
+ }
+ async function carregarAlerta() {
+  const aviso=host.querySelector('[data-estoque-alerta]');
+  try{
+   const total=(await produtos()).filter(abaixoMinimo).length;
+   if(isCurrent())aviso.textContent=total ? total+' '+(total===1?'produto em alerta de compra':'produtos em alerta de compra') : '';
+  }catch{if(isCurrent())aviso.textContent='Não foi possível consultar os alertas de estoque.';}
+ }
+ function adicionarProduto(extra) {
+  extra.innerHTML='<h2>Adicionar produto de compra</h2><form class="inova-compras"><div class="inova-cabecalho-sc">'+
+   campo('Código','<input name="codigo" maxlength="80" required>')+
+   campo('Descrição do produto','<input name="descricao" maxlength="160" required>')+
+   campo('Tipo','<select name="tipo">'+opcoes(tipos)+'</select>')+
+   '</div><button class="inova-controle" type="submit">Salvar produto</button><p role="status"></p></form>';
+  const f=extra.querySelector('form'), mensagem=f.querySelector('p'), enviar=f.querySelector('button');
+  f.addEventListener('submit',async event=>{
+   event.preventDefault();
+   if(enviar.disabled)return;
+   const item=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,v.trim()]));
+   item.codigo=item.codigo.toUpperCase();
+   if(!item.codigo||!item.descricao){mensagem.textContent='Preencha código e descrição.';return;}
+   enviar.disabled=true;
+   try {
+    if(teste){
+     const lista=await produtos();
+     if(lista.some(p=>p.codigo===item.codigo)){mensagem.textContent='Código já cadastrado.';return;}
+     lista.push({...item,fisico:0,reservado:0,minimo:null});
+    }else{
+     const {error}=await client.from(catalogo).insert(item);
+     if(error?.code==='23505'){mensagem.textContent='Código já cadastrado.';return;}
+     if(error)throw error;
+    }
+    f.reset();mensagem.textContent=teste?'Produto criado apenas na simulação.':'Produto cadastrado.';
+   }catch{mensagem.textContent='Não foi possível cadastrar o produto.';}
+   finally{enviar.disabled=false;}
+  });
+ }
+ async function estoqueMinimo(extra) {
+  extra.innerHTML='<h2>Estoque mínimo</h2><p role="status">Carregando…</p><div class="inova-lista-sc"></div>';
+  const mensagem=extra.querySelector('p'), destino=extra.querySelector('.inova-lista-sc');
+  try{
+   const rows=await produtos();
+   if(!isCurrent() || !destino.isConnected)return;
+   mensagem.textContent=rows.length?'':'Nenhum produto cadastrado.';
+   if(!rows.length)return;
+   const t=document.createElement('table');t.className='inova-tabela-sc';
+   t.innerHTML='<thead><tr>'+['SKU','Descrição','Tipo','Físico','Reservado','Disponível','Mínimo','Situação','Ações'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody></tbody>';
+   const fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+   rows.slice().sort((a,b)=>Number(abaixoMinimo(b))-Number(abaixoMinimo(a))||a.codigo.localeCompare(b.codigo)).forEach(p=>{
+    const tr=t.tBodies[0].insertRow();
+    for(const value of [p.codigo,p.descricao,p.tipo || '—'])tr.insertCell().textContent=value;
+    const number=(key,label)=>{
+     const input=document.createElement('input');input.type='number';input.min='0';input.max='999999999.999';input.step='0.001';
+     input.value=p[key]??'';input.required=key!=='minimo';input.setAttribute('aria-label',label+' · '+p.codigo);
+     tr.insertCell().append(input);return input;
+    };
+    const fisico=number('fisico','Físico'), reservado=number('reservado','Reservado'), disponivel=tr.insertCell();
+    const minimo=number('minimo','Mínimo'), situacao=tr.insertCell();
+    const resumo=()=>{
+     disponivel.textContent=fmt.format(p.fisico-p.reservado);
+     situacao.textContent=abaixoMinimo(p)?'Alerta de compra':p.minimo===null?'Mínimo a definir':'Estoque OK';
+     situacao.classList.toggle('inova-alerta-compra',abaixoMinimo(p));
+    };
+    resumo();
+    const salvar=document.createElement('button');salvar.className='inova-controle';salvar.type='button';salvar.textContent='Salvar saldo';
+    salvar.addEventListener('click',async()=>{
+     if(salvar.disabled || ![fisico,reservado,minimo].every(input=>input.reportValidity()))return;
+     const valores={fisico:Number(fisico.value),reservado:Number(reservado.value),minimo:minimo.value===''?null:Number(minimo.value)};
+     salvar.disabled=true;
+     try{
+      if(!teste){
+       let update=client.from(catalogo).update(valores).eq('codigo',p.codigo).eq('fisico',p.fisico).eq('reservado',p.reservado);
+       update=p.minimo===null?update.is('minimo',null):update.eq('minimo',p.minimo);
+       const {data,error}=await update.select('codigo');
+       if(error)throw error;
+       if(!data.length){mensagem.textContent='O saldo de '+p.codigo+' mudou. Reabra a tela para atualizar.';return;}
+      }
+      Object.assign(p,valores);resumo();
+      mensagem.textContent=teste?'Saldo alterado apenas na simulação.':'Saldo de '+p.codigo+' atualizado.';
+     }catch{mensagem.textContent='Não foi possível salvar o saldo.';}
+     finally{salvar.disabled=false;}
+    });
+    tr.insertCell().append(salvar);
+   });
+   destino.append(t);
+  }catch{mensagem.textContent='Não foi possível carregar o estoque mínimo.';}
+ }
  const form = host.querySelector('form');
  if (form) {
   const pedidos = form.querySelector('[data-pedidos]');
@@ -292,18 +401,28 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
   };
   host.querySelector('[data-add]').addEventListener('click',addPedido);
   addPedido();
-  for (const b of host.querySelectorAll('[data-view]')) b.addEventListener('click', () => {
-   view = b.dataset.view;
-   for (const control of host.querySelectorAll('[data-view]')) control.setAttribute('aria-pressed',String(control===b));
 
-   form.hidden = view!=='cotacao'; lista.hidden = !['lista','atendidas'].includes(view);
-   const title=host.querySelector('[data-list-title]'); title.hidden=lista.hidden; title.textContent=view==='atendidas'?'Atendidas':'Lista de cotações';
-   const extra=host.querySelector('[data-compras-extra]'); extra.replaceChildren();
-   extra.hidden=!['fornecedores','produto'].includes(view);
+  const menuCompras=[...host.querySelectorAll('nav.inova-compras-nav')];
+  const retorno=host.querySelector('[data-compras-voltar]');
+  function abrirCompras(destino) {
+   view=destino;
+   for(const menu of menuCompras)menu.hidden=Boolean(view);
+   retorno.hidden=!view;
+   const aviso=host.querySelector('[data-estoque-alerta]');aviso.hidden=Boolean(view);
+   form.hidden=view!=='cotacao';lista.hidden=!['lista','atendidas'].includes(view);
+   const title=host.querySelector('[data-list-title]');title.hidden=lista.hidden;title.textContent=view==='atendidas'?'Atendidas':'Lista de cotações';
+   const extra=host.querySelector('[data-compras-extra]');extra.replaceChildren();
+   extra.hidden=!['fornecedores','produto','minimos'].includes(view);
    if(view==='fornecedores')void pessoas(extra,'fornecedor');
-   if(view==='produto')extra.innerHTML=campo('Código do produto de compra','<input maxlength="80" autocomplete="off">');
-   alert.textContent=''; if(!lista.hidden)void carregar();
-  });
+   if(view==='produto')adicionarProduto(extra);
+   if(view==='minimos')void estoqueMinimo(extra);
+   alert.textContent='';
+   if(!lista.hidden)void carregar();
+   if(!view)void carregarAlerta();
+  }
+  for(const b of host.querySelectorAll('[data-view]'))b.addEventListener('click',()=>abrirCompras(b.dataset.view));
+  retorno.querySelector('button').addEventListener('click',()=>abrirCompras(''));
+  abrirCompras('');
   lista.hidden=true;
   form.addEventListener('submit', async event => {
    event.preventDefault();
