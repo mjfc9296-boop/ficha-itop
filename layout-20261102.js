@@ -144,7 +144,7 @@
  inovaTab.dataset.module = 'inova-blocos';
  inovaTab.setAttribute('aria-label', '18 Inova Blocos — Testes');
  inovaTab.setAttribute('aria-controls', 'inova-blocos');
- inovaTab.innerHTML = '<span class="step-ball" aria-hidden="true">18</span><span class="inova-card-label" style="display:block!important;position:static!important;width:auto!important;height:auto!important;visibility:visible!important;opacity:1!important;clip-path:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:400 14px/1.35 system-ui,sans-serif!important;padding:12px 8px 12px 36px!important">Inova Blocos — Testes</span>';
+ inovaTab.innerHTML = '<span class="step-ball" aria-hidden="true">18</span><span class="inova-card-label" style="display:block!important;position:static!important;width:auto!important;height:auto!important;visibility:visible!important;opacity:1!important;clip:auto!important;clip-path:none!important;overflow:visible!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:400 14px/1.35 system-ui,sans-serif!important;padding:12px 8px 12px 36px!important">Inova Blocos — Testes</span>';
  const moduleList = menu.querySelector('.nav-tabs');
  moduleList.append(inovaTab);
 
@@ -231,8 +231,8 @@
  });
  inovaTab.addEventListener('click', () => {
   if (!inovaTab.hidden) {
-   switchModule(inovaPanel.id);
    showInovaArea('inicio');
+   switchModule(inovaPanel.id);
   }
  });
 
@@ -245,16 +245,21 @@
   inovaTab.hidden = inovaPanel.hidden = true;
  }
  async function verifyInovaAccess(profile) {
-  hideInova();
-  const check = inovaAccessCheck;
-  if (profile?.papel !== 'administrador') return;
+  if (profile?.papel !== 'administrador') {
+   hideInova();
+   return;
+  }
+  const check = ++inovaAccessCheck;
   try {
    const {data, error} = await window.itopAuthClient.rpc('inova_compras_e_administrador');
-   if (check === inovaAccessCheck && !error && data === true) {
+   if (check !== inovaAccessCheck || error) return;
+   if (data === true) {
     inovaTab.hidden = inovaPanel.hidden = false;
+   } else {
+    hideInova();
    }
   } catch {
-   // O módulo fica oculto quando a sessão não pode ser confirmada.
+   // Uma falha temporária de rede não interrompe uma sessão já autorizada.
   }
  }
  window.addEventListener('itop:authorized', event => void verifyInovaAccess(event.detail));
