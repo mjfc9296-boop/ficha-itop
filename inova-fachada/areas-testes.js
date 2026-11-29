@@ -294,11 +294,11 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    if(isCurrent())aviso.textContent=total ? total+' '+(total===1?'produto em alerta de compra':'produtos em alerta de compra') : '';
   }catch{if(isCurrent())aviso.textContent='Não foi possível consultar os alertas de estoque.';}
  }
- function adicionarProduto(extra) {
+ function adicionarProduto(extra, categoria) {
   extra.innerHTML='<h2>Adicionar produto de compra</h2><form class="inova-compras"><div class="inova-cabecalho-sc">'+
    campo('Código','<input name="codigo" maxlength="80" required>')+
    campo('Descrição do produto','<input name="descricao" maxlength="160" required>')+
-   campo('Tipo','<select name="tipo">'+opcoes(tipos)+'</select>')+
+   (categoria ? '<input type="hidden" name="tipo" value="'+categoria+'">' : campo('Tipo','<select name="tipo">'+opcoes(tipos)+'</select>'))+
    '</div><button class="inova-controle" type="submit">Salvar produto</button><p role="status"></p></form>';
   const f=extra.querySelector('form'), mensagem=f.querySelector('p'), enviar=f.querySelector('button');
   f.addEventListener('submit',async event=>{
@@ -323,11 +323,11 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    finally{enviar.disabled=false;}
   });
  }
- async function estoqueMinimo(extra) {
-  extra.innerHTML='<h2>Estoque mínimo</h2><p role="status">Carregando…</p><div class="inova-lista-sc"></div>';
+ async function estoqueMinimo(extra, categoria) {
+  extra.innerHTML='<h2>'+(categoria ? 'Itens de '+categoria : 'Estoque mínimo')+'</h2><p role="status">Carregando…</p><div class="inova-lista-sc"></div>';
   const mensagem=extra.querySelector('p'), destino=extra.querySelector('.inova-lista-sc');
   try{
-   const rows=await produtos();
+   const rows=(await produtos()).filter(p=>!categoria || p.tipo===categoria);
    if(!isCurrent() || !destino.isConnected)return;
    mensagem.textContent=rows.length?'':'Nenhum produto cadastrado.';
    if(!rows.length)return;
@@ -372,6 +372,36 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste) {
    });
    destino.append(t);
   }catch{mensagem.textContent='Não foi possível carregar o estoque mínimo.';}
+ }
+
+ if(area==='estoque') {
+  host.classList.add('inova-estoque-categorias');
+  host.innerHTML='<nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
+   ['EPS','EPI','Patrimonial','Insumos']
+    .map(tipo=>botao(tipo==='Insumos'?'INSUMOS':tipo.toUpperCase(),'data-categoria="'+tipo+'" aria-pressed="false"')).join('')+
+   '</nav><div data-estoque-categoria><p>Selecione uma categoria de estoque.</p></div>';
+  const conteudo=host.querySelector('[data-estoque-categoria]');
+  const categorias=[...host.querySelectorAll('[data-categoria]')];
+  for(const b of categorias) b.addEventListener('click',()=>{
+   const tipo=b.dataset.categoria;
+   for(const control of categorias)control.setAttribute('aria-pressed',String(control===b));
+   conteudo.innerHTML='<div class="inova-compras-nav" aria-label="Cadastros de '+tipo+'">'+
+    botao('Itens cadastrados','data-estoque-itens aria-pressed="true"')+
+    botao('Novo cadastro','data-estoque-novo aria-pressed="false"')+'</div><div data-estoque-sub></div>';
+   const sub=conteudo.querySelector('[data-estoque-sub]');
+   const itens=conteudo.querySelector('[data-estoque-itens]');
+   const novo=conteudo.querySelector('[data-estoque-novo]');
+   const abrir=edicao=>{
+    itens.setAttribute('aria-pressed',String(!edicao));novo.setAttribute('aria-pressed',String(edicao));
+    const pagina=document.createElement('div');sub.replaceChildren(pagina);
+    if(edicao)adicionarProduto(pagina,tipo);
+    else void estoqueMinimo(pagina,tipo);
+   };
+   itens.addEventListener('click',()=>abrir(false));
+   novo.addEventListener('click',()=>abrir(true));
+   abrir(false);
+  });
+  return;
  }
  const form = host.querySelector('form');
  if (form) {
