@@ -494,8 +494,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    finally{enviar.disabled=false;}
   });
  }
- async function estoqueMinimo(extra, categoria) {
-  extra.innerHTML='<h2>'+(categoria ? 'Itens de '+categoria : 'Estoque mínimo')+'</h2><p role="status">Carregando…</p><div class="inova-lista-sc"></div>';
+ async function estoqueMinimo(extra, categoria, titulo) {
+  extra.innerHTML='<h2>'+(titulo || (categoria ? 'Itens de '+categoria : 'Estoque mínimo'))+'</h2><p role="status">Carregando…</p><div class="inova-lista-sc"></div>';
   const mensagem=extra.querySelector('p'), destino=extra.querySelector('.inova-lista-sc');
   try{
    const rows=(await produtos()).filter(p=>!categoria || categoriaProduto(p)===categoria);
@@ -551,17 +551,48 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
 
  if(area==='estoque') {
   host.classList.add('inova-estoque-categorias');
+  const grupos=[
+   ['Produtos',['Produtos e serviços','Equipamentos','Lotes de entrada','Notas de entrada']],
+   ['Movimentações',['Movimentações','Transferências','Solicitações de técnicos','Testes','Defeitos e perdas','Log do estoque']],
+   ['Saldo',['Locais']]
+  ];
   host.innerHTML='<nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
    categoriasEstoque
      .map(([tipo,rotulo])=>{
      const [sigla,nome]=rotulo.split(' - ');
      return botao('<span class="inova-estoque-sigla">'+sigla+'</span><span class="inova-estoque-nome">'+nome+'</span>','data-categoria="'+tipo+'" aria-pressed="false"');
     }).join('')+
+   '</nav><nav class="inova-estoque-grupos" aria-label="Menus de estoque">'+
+   grupos.map(([nome,paginas],i)=>'<div>'+botao(nome,'data-estoque-grupo aria-expanded="false" aria-controls="inova-estoque-grupo-'+i+'"')+
+    '<div id="inova-estoque-grupo-'+i+'" class="inova-estoque-submenu" hidden>'+paginas.map(pagina=>botao(pagina,'data-estoque-pagina aria-pressed="false"')).join('')+'</div></div>').join('')+
    '</nav><div data-estoque-categoria><p>Selecione uma categoria de estoque.</p></div>';
   const conteudo=host.querySelector('[data-estoque-categoria]');
   const categorias=[...host.querySelectorAll('[data-categoria]')];
+  const paginas=[...host.querySelectorAll('[data-estoque-pagina]')];
+  for(const menu of host.querySelectorAll('[data-estoque-grupo]'))menu.addEventListener('click',()=>{
+   const aberto=menu.getAttribute('aria-expanded')!=='true';
+   menu.setAttribute('aria-expanded',String(aberto));
+   menu.nextElementSibling.hidden=!aberto;
+  });
+  for(const pagina of paginas)pagina.addEventListener('click',()=>{
+   for(const b of categorias)b.setAttribute('aria-pressed','false');
+   for(const b of paginas)b.setAttribute('aria-pressed',String(b===pagina));
+   const destino=document.createElement('div');
+   conteudo.replaceChildren(destino);
+   const nome=pagina.textContent.trim();
+   if(nome==='Produtos e serviços'){
+    void estoqueMinimo(destino,undefined,nome);
+    return;
+   }
+   const titulo=document.createElement('h2');
+   titulo.textContent=nome;
+   const status=document.createElement('p');
+   status.textContent='Esta tela ainda não está configurada.';
+   destino.append(titulo,status);
+  });
   for(const b of categorias) b.addEventListener('click',()=>{
    const tipo=b.dataset.categoria;
+   for(const pagina of paginas)pagina.setAttribute('aria-pressed','false');
    for(const control of categorias)control.setAttribute('aria-pressed',String(control===b));
    conteudo.innerHTML='<div class="inova-compras-nav" aria-label="Cadastros de '+tipo+'">'+
     botao('Itens cadastrados','data-estoque-itens aria-pressed="true"')+
