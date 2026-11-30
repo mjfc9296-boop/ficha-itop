@@ -69,6 +69,10 @@ const estilos = `
 #inova-blocos .inova-comercial .com-colunas input {width:auto;min-height:0}
 @media(max-width:880px){#inova-blocos .inova-comercial {grid-template-columns:minmax(0,1fr)} #inova-blocos .inova-comercial nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px} #inova-blocos .inova-comercial nav > input {grid-column:1/-1} #inova-blocos .inova-comercial nav > details + details {margin-top:0}}
 @media(max-width:460px){#inova-blocos .inova-comercial nav {grid-template-columns:minmax(0,1fr)}}
+#inova-blocos .inova-comercial .com-acoes-crm {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:1fr;align-items:stretch}
+#inova-blocos .inova-comercial .com-acoes-crm button.inova-controle {display:grid;place-items:center;width:100%;min-width:0;min-height:42px;white-space:normal;text-align:center;line-height:1.2!important;overflow-wrap:anywhere}
+#inova-blocos .inova-comercial .com-acoes-crm [data-com-filtro] {grid-column:1/-1;max-width:240px}
+@media(max-width:760px){#inova-blocos .inova-comercial .com-acoes-crm {grid-template-columns:repeat(3,minmax(0,1fr))}}
 `;
 
 function exportar(rows,tipo) {
@@ -147,7 +151,7 @@ export async function mountComercial(panel,client,current,teste) {
    <label>Data inicial<input type="date" data-periodo="inicio" value="${inicio}"></label>
    <label>Data final<input type="date" data-periodo="fim" value="${fim}"></label>
   </div>
-  <div class="com-barra">
+  <div class="com-barra${crm?' com-acoes-crm':''}">
    ${botao('Colunas','data-acao="colunas"')}${botao('Limpar período','data-acao="limpar"')}
    ${crm?botao('Lista','data-modo="lista" aria-pressed="'+!quadro+'"')+botao('Por estágio','data-modo="quadro" aria-pressed="'+quadro+'"'):''}
    ${crm?botao('Contatos pendentes · '+daTela().filter(r=>r.dados.contato==='Contato pendente').length,'data-fila="contatos" aria-pressed="'+(fila==='contatos')+'"'):''}
