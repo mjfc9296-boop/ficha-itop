@@ -1,5 +1,5 @@
 const tabela = 'inova_testes_comercial';
-const nomes = {crm:'CRM', propostas:'Propostas comerciais', pedidos:'Pedidos de venda', pdv:'PDV', expedicao:'Expedição', devolucoes:'Devoluções'};
+const nomes = {crm:'CRM', propostas:'Propostas comerciais', pedidos:'Pedidos de venda', pdv:'PDV', expedicao:'Expedição', devolucoes:'Devoluções', vendedores:'Vendedores', plantas:'Leitura de plantas', automacoes:'Automações'};
 const statusText = {orcamento:'Em aberto', aprovado:'Aprovado', faturado:'Faturado', cancelado:'Cancelado', aguardando_cliente:'Aguardando cliente'};
 const moeda = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const hoje = () => new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
@@ -20,8 +20,20 @@ const estilos = `
 #inova-blocos .inova-comercial :is(.com-barra,.com-titulo,.com-abas) {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
 #inova-blocos .inova-comercial .com-titulo {justify-content:space-between}
 #inova-blocos .inova-comercial .com-titulo h2 {margin:0;font-size:26px}
-#inova-blocos .inova-comercial .com-barra input[type=search] {flex:2 1 190px;width:auto}
-#inova-blocos .inova-comercial .com-barra :is(select,input[type=date]) {width:auto;max-width:100%}
+#inova-blocos .inova-comercial .com-filtros-principais {display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1.3fr) repeat(2,minmax(125px,1fr));gap:8px;align-items:end;margin:0 0 8px}
+#inova-blocos .inova-comercial .com-filtros-principais :is(input,select) {height:36px;min-height:36px;margin:0!important;font-size:13px!important}
+#inova-blocos .inova-comercial .com-filtros-principais label {font-size:12px}
+#inova-blocos .inova-comercial .com-filtros-principais input[type=search] {text-align:left!important}
+#inova-blocos .inova-comercial .com-abas-pedidos {display:grid;grid-template-columns:repeat(5,minmax(0,115px))}
+#inova-blocos .inova-comercial .com-abas-crm {display:grid;grid-template-columns:repeat(5,minmax(0,150px))}
+#inova-blocos .inova-comercial button.inova-controle {min-height:31px;padding:5px 9px!important;font-size:12px!important}
+#inova-blocos .inova-comercial .com-abas button {text-align:center}
+#inova-blocos .inova-comercial nav summary {font-size:11px;padding:6px 5px;text-transform:uppercase}
+#inova-blocos .inova-comercial nav button.inova-controle {min-height:28px;padding:4px 8px!important}
+#inova-blocos .inova-comercial nav input {min-height:30px;font-size:12px!important;text-align:left!important;margin-bottom:4px}
+#inova-blocos .inova-comercial nav details:not([open]) {margin-bottom:4px}
+@media(max-width:700px){#inova-blocos .inova-comercial .com-filtros-principais {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){#inova-blocos .inova-comercial :is(.com-abas-pedidos,.com-abas-crm) {grid-template-columns:repeat(3,minmax(0,1fr))}}
 #inova-blocos .inova-comercial .com-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:0 0 14px}
 #inova-blocos .inova-comercial .com-cards div {padding:12px;background:#e8f6f6;border-radius:9px;border:1px solid #d8ebec}
 #inova-blocos .inova-comercial .com-cards strong {display:block;font-size:20px}
@@ -64,8 +76,10 @@ export async function mountComercial(panel,client,current,teste) {
  const host=document.createElement('div');
  host.className='inova-area inova-comercial';
  host.innerHTML=`<style>${estilos}</style><nav aria-label="Áreas do Comercial">
+ <input type="search" data-com-menu-busca aria-label="Buscar tela ou aba" placeholder="Buscar tela ou aba">
  <details open><summary>Vendas</summary>${['crm','propostas','pedidos','pdv'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
  <details><summary>Pós-venda</summary>${['expedicao','devolucoes'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
+ <details open><summary>Equipe e ferramentas</summary>${['vendedores','plantas','automacoes'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
  </nav><section><div data-com-controles></div><div data-com-resultado aria-live="polite"></div><div data-com-detalhe></div></section>`;
  empty.hidden=true;empty.after(host);
  const controles=host.querySelector('[data-com-controles]');
@@ -89,18 +103,40 @@ export async function mountComercial(panel,client,current,teste) {
   for(const b of host.querySelectorAll('[data-tela]'))b.setAttribute('aria-pressed',String(b.dataset.tela===tela));
   detalhe.replaceChildren();
   if(tela==='pdv'){controles.innerHTML='<h2>PDV</h2>';resultado.textContent='O cadastro de vendas pelo caixa ainda não está configurado.';return;}
+  if(tela==='vendedores'){
+   controles.innerHTML='<h2>Vendedores</h2>';
+   const lista=new Map();
+   for(const r of rows){
+    const nome=r.dados.vendedor?.trim();
+    if(nome)lista.set(nome,(lista.get(nome)||0)+1);
+   }
+   resultado.innerHTML=carregando?'Carregando vendedores…':falha?'Não foi possível carregar os vendedores.':lista.size
+    ?'<div class="com-tabela"><table><thead><tr><th scope="col">Vendedor</th><th scope="col">Registros comerciais</th></tr></thead><tbody>'
+     +[...lista].sort(([a],[b])=>a.localeCompare(b,'pt-BR')).map(([nome,total])=>'<tr><td>'+esc(nome)+'</td><td>'+total+'</td></tr>').join('')
+     +'</tbody></table></div>':'Nenhum vendedor nos registros comerciais.';
+   return;
+  }
+  if(tela==='plantas' || tela==='automacoes'){
+   controles.innerHTML='<h2>'+nomes[tela]+'</h2>';
+   resultado.textContent=tela==='plantas'?'A leitura de plantas ainda não está configurada.':'Nenhuma automação comercial configurada.';
+   return;
+  }
   const crm=tela==='crm', pedidos=tela==='pedidos';
   const labels=crm?'Incluir lead':pedidos?'Incluir pedido':'Novo registro';
   const vendedores=[...new Set(daTela().map(r=>r.dados.vendedor).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   controles.innerHTML=`<div class="com-titulo"><h2>${nomes[tela]}</h2><div class="com-barra">${botao('Exportar CSV','data-acao="exportar"')}${botao(labels,'data-acao="incluir"')}</div></div>
-  <div class="com-cards" data-com-cards></div><div class="com-abas" data-com-abas></div>
-  <div class="com-barra">${crm?botao('Lista','data-modo="lista" aria-pressed="'+!quadro+'"')+botao('Por estágio','data-modo="quadro" aria-pressed="'+quadro+'"'):''}
+  <div class="com-cards" data-com-cards></div><div class="com-abas${pedidos?' com-abas-pedidos':crm?' com-abas-crm':''}" data-com-abas></div>
+  <div class="com-filtros-principais">
    <input type="search" aria-label="Pesquisar" placeholder="Pesquisar por cliente, código ou responsável" value="${esc(busca)}">
    <select data-vendedor aria-label="Vendedor">${opcao('','Todos os vendedores',vendedor)}${vendedores.map(v=>opcao(v,v,vendedor)).join('')}</select>
-   ${crm?botao('Contatos pendentes · '+daTela().filter(r=>r.dados.contato==='Contato pendente').length,'data-fila="contatos" aria-pressed="'+(fila==='contatos')+'"'):''}
-   ${crm?botao('Filtros','data-acao="filtros"'):''}${botao('Colunas','data-acao="colunas"')}
+   <label>Data inicial<input type="date" data-periodo="inicio" value="${inicio}"></label>
+   <label>Data final<input type="date" data-periodo="fim" value="${fim}"></label>
   </div>
-  <div class="com-barra"><label>Data inicial<input type="date" data-periodo="inicio" value="${inicio}"></label><label>Data final<input type="date" data-periodo="fim" value="${fim}"></label>${botao('Limpar período','data-acao="limpar"')}
+  <div class="com-barra">
+   ${botao('Colunas','data-acao="colunas"')}${botao('Limpar período','data-acao="limpar"')}
+   ${crm?botao('Lista','data-modo="lista" aria-pressed="'+!quadro+'"')+botao('Por estágio','data-modo="quadro" aria-pressed="'+quadro+'"'):''}
+   ${crm?botao('Contatos pendentes · '+daTela().filter(r=>r.dados.contato==='Contato pendente').length,'data-fila="contatos" aria-pressed="'+(fila==='contatos')+'"'):''}
+   ${crm?botao('Filtros','data-acao="filtros"'):''}
    ${crm?`<label data-com-filtro ${estagio?'':'hidden'}>Estágio<select data-estagio>${opcao('','Todos',estagio)}${etapas.map(e=>opcao(e,e,estagio)).join('')}</select></label>`:''}
   </div><div class="com-colunas" data-com-colunas hidden></div>`;
   atualizarLista();
@@ -209,7 +245,19 @@ export async function mountComercial(panel,client,current,teste) {
    box.innerHTML=colunas().map(([n])=>`<label><input type="checkbox" data-coluna="${n}" ${colunasOcultas.has(tela+n)?'':'checked'}>${n}</label>`).join('');
   }
  });
- host.addEventListener('input',e=>{if(e.target.type==='search'){busca=e.target.value;atualizarLista();}});
+ host.addEventListener('input',e=>{
+  if(e.target.matches('[data-com-menu-busca]')){
+   const termo=normalizar(e.target.value.trim());
+   for(const grupo of host.querySelectorAll('nav details')){
+    const botoes=[...grupo.querySelectorAll('button')];
+    for(const b of botoes)b.hidden=!normalizar(b.textContent).includes(termo);
+    grupo.hidden=botoes.every(b=>b.hidden);
+    if(termo && !grupo.hidden)grupo.open=true;
+   }
+   return;
+  }
+  if(e.target.matches('.com-filtros-principais input[type=search]')){busca=e.target.value;atualizarLista();}
+ });
  host.addEventListener('change',e=>{
   const t=e.target;
   if(t.matches('[data-vendedor]'))vendedor=t.value;
