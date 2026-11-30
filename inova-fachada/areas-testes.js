@@ -64,7 +64,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
 
 
  async function pessoas(destino, papel) {
-  destino.innerHTML = '<h2>' + (papel === 'cliente' ? 'Clientes' : 'Fornecedores') + '</h2>' +
+  destino.innerHTML = '<h2>' + ({cliente:'Clientes',fornecedor:'Fornecedores',colaborador:'Colaboradores'}[papel]) + '</h2>' +
    campo('Buscar por nome, código ou documento','<input type="search">') + '<p role="status"></p><div class="inova-lista-sc"></div>';
   const busca = destino.querySelector('input');
   const status = destino.querySelector('p');
@@ -78,6 +78,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
     registros.push(...data.map(r=>r.dados));
     if(data.length<200)break;
    }
+   if(teste?.cadastros)registros.push(...teste.cadastros.filter(r=>r.papel===papel).map(r=>r.dados));
    const render = () => {
     const filtro=busca.value.trim().toLocaleLowerCase('pt-BR');
     const encontrados=registros.filter(p=>['Código','Nome / razão social','Nome fantasia','CPF/CNPJ'].some(k=>String(p[k]||'').toLocaleLowerCase('pt-BR').includes(filtro)));
@@ -93,7 +94,120 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    busca.addEventListener('input',render);render();
   }catch{status.textContent='Não foi possível carregar o cadastro.';}
  }
- if (area==='cadastros') { void pessoas(host,'cliente');return; }
+
+ function fichaPessoa(destino,papel,voltar) {
+  const banco=papel==='colaborador';
+  const rotulo={cliente:'Novo cliente',fornecedor:'Novo fornecedor',colaborador:'Novo colaborador'};
+  const input=(legenda,nome,attrs='')=>campo(legenda,'<input name="'+nome+'" '+attrs+'>');
+  const grade=(campos)=>'<div class="inova-cabecalho-sc">'+campos+'</div>';
+  const bloco=(nome,campos)=>'<fieldset><legend>'+nome+'</legend>'+campos+'</fieldset>';
+  const contatos=[['E-mail','email','email'],['Telefone','telefone','tel'],['Celular / WhatsApp','celular','tel']];
+  destino.innerHTML='<h2>'+rotulo[papel]+'</h2><form class="inova-compras">'+
+   bloco('Papéis',['cliente','fornecedor','colaborador'].map(p=>'<label class="inova-cadastro-papel"><input type="checkbox" name="papel" value="'+p+'" '+(p===papel?'checked':'')+'>'+p[0].toUpperCase()+p.slice(1)+'</label>').join(''))+
+   bloco('Identificação',grade(input('Nome completo ou razão social','nome','required maxlength="160"')+
+    campo('Código','<input readonly value="Gerado automaticamente">')+input(banco?'CPF':'CPF / CNPJ','documento','inputmode="numeric" maxlength="18" '+(banco?'required':''))+
+    input('Nome fantasia','fantasia','maxlength="160"')))+
+   '<div data-dados-bancarios '+(banco?'':'hidden')+'>'+bloco('Dados bancários',grade(input('Chave Pix','pix','maxlength="150"')+input('Banco','banco','maxlength="80"')+
+    input('Agência','agencia','maxlength="25"')+input('Conta','conta','maxlength="30"')+
+    campo('Tipo de conta','<select name="tipo_conta"><option value="">Selecione</option><option>Poupança</option><option>Conta corrente</option><option>Conta investimento</option></select>')))+'</div>'+
+   (!banco?bloco('Dados fiscais',grade(campo('Indicador da IE','<select name="indicador"><option>Não informado</option><option>Contribuinte</option><option>Contribuinte isento</option><option>Não contribuinte</option></select>')+
+    input('Inscrição estadual','ie','maxlength="40"')+input('Inscrição municipal','im','maxlength="40"'))):'')+
+   bloco('Contatos',grade(contatos.map(([legenda,key])=>'<div><div data-contatos="'+key+'"></div>'+botao('Adicionar '+legenda,'data-add-contato="'+key+'"')+'</div>').join('')))+
+   bloco('Categorias e endereço',grade(input('Categorias','categorias','maxlength="150" placeholder="Separe por vírgulas"')+input('CEP','cep','inputmode="numeric" maxlength="9" placeholder="00000-000"')+
+    input('Número','numero','maxlength="20"')+input('Logradouro','logradouro','maxlength="160"')+input('Bairro','bairro','maxlength="100"')+
+    input('Complemento','complemento','maxlength="100"')+input('Cidade','cidade','maxlength="100"')+input('UF','uf','maxlength="2"'))+'<p data-cep-status role="status"></p>')+
+   campo('Observações','<textarea name="obs" rows="3" maxlength="2000"></textarea>')+
+   '<div class="inova-compras-nav">'+botao('Cancelar','data-cancelar')+'<button class="inova-controle" type="submit">Salvar cadastro</button></div><p data-mensagem role="status"></p></form>';
+  const f=destino.querySelector('form'), msg=f.querySelector('[data-mensagem]'), enviar=f.querySelector('[type=submit]');
+  const dadosBancarios=f.querySelector('[data-dados-bancarios]');
+  const papelColaborador=f.querySelector('[name=papel][value=colaborador]');
+  papelColaborador.addEventListener('change',()=>{dadosBancarios.hidden=!papelColaborador.checked;});
+  const cep=f.elements.cep, cepStatus=f.querySelector('[data-cep-status]');
+  let consulta=0;
+  cep.addEventListener('input',()=>{consulta++;cepStatus.textContent='';});
+  cep.addEventListener('blur',async()=>{
+   const numero=cep.value.replace(/\D/g,'');
+   if(!numero)return;
+   if(numero.length!==8){cepStatus.textContent='Informe os oito dígitos do CEP.';return;}
+   const atual=++consulta;
+   cep.value=numero.slice(0,5)+'-'+numero.slice(5);
+   cepStatus.textContent='Consultando CEP…';
+   try {
+    const resposta=await fetch('https://viacep.com.br/ws/'+numero+'/json/',{signal:AbortSignal.timeout(8000)});
+    if(!resposta.ok)throw Error();
+    const d=await resposta.json();
+    if(atual!==consulta || !f.isConnected)return;
+    if(d.erro){cepStatus.textContent='CEP não encontrado. Preencha o endereço manualmente.';return;}
+    for(const [nome,valor] of Object.entries({logradouro:d.logradouro,bairro:d.bairro,cidade:d.localidade,uf:d.uf})){
+     if(valor)f.elements[nome].value=valor;
+    }
+    cepStatus.textContent='Endereço preenchido. Confira os dados e informe o número.';
+   }catch{if(atual===consulta)cepStatus.textContent='Consulta indisponível. Preencha o endereço manualmente.';}
+  });
+  for(const [legenda,key,tipo] of contatos){
+   const lista=f.querySelector('[data-contatos="'+key+'"]'), bot=f.querySelector('[data-add-contato="'+key+'"]');
+   const adicionar=()=>{lista.insertAdjacentHTML('beforeend',input(legenda+' '+(lista.children.length+1),key,'type="'+tipo+'" maxlength="120"'));bot.disabled=lista.children.length>=5;};
+   adicionar();bot.addEventListener('click',()=>{adicionar();lista.lastElementChild.querySelector('input').focus();});
+  }
+  f.querySelector('[data-cancelar]').addEventListener('click',()=>{if(!enviar.disabled)voltar();});
+  f.addEventListener('submit',async e=>{
+   e.preventDefault();if(enviar.disabled)return;
+   const campos=new FormData(f), get=k=>String(campos.get(k)||'').trim(), varios=k=>campos.getAll(k).map(x=>x.trim()).filter(Boolean);
+   const papeis=campos.getAll('papel'), telefone=varios('telefone'), celular=varios('celular'), emails=varios('email');
+   if(!papeis.length || !get('nome')){msg.textContent='Informe o nome e selecione pelo menos um papel.';return;}
+   if(papeis.includes('cliente') && !telefone.length && !celular.length){msg.textContent='Informe um telefone ou celular para o cliente.';return;}
+   if(papeis.includes('colaborador') && get('documento').replace(/\D/g,'').length!==11){msg.textContent='Informe o CPF do colaborador com 11 dígitos.';return;}
+   const ficha={'Nome / razão social':get('nome'),'Nome fantasia':get('fantasia'),'CPF/CNPJ':get('documento'),
+    'Indicador da IE':get('indicador'),'Inscrição estadual':get('ie'),'Inscrição municipal':get('im'),
+    'E-mail':emails[0]||'','Telefone':telefone[0]||celular[0]||'','Celular / WhatsApp':celular[0]||'',
+    'Contatos':{emails,telefone,celular},'Categorias':get('categorias'),'Cidade':get('cidade'),'UF':get('uf').toUpperCase(),
+    'CEP':get('cep'),'Logradouro':get('logradouro'),'Número':get('numero'),'Bairro':get('bairro'),'Complemento':get('complemento'),'Observações':get('obs')};
+   if(papeis.includes('colaborador'))ficha['Dados bancários']={pix:get('pix'),banco:get('banco'),agencia:get('agencia'),conta:get('conta'),tipo:get('tipo_conta')};
+   enviar.disabled=true;msg.textContent='Salvando…';
+   try{
+    let codigo;
+    if(teste){
+     teste.cadastros ??= [];
+     codigo='TESTE-'+String((teste.sequenciaPessoas=(teste.sequenciaPessoas||0)+1)).padStart(5,'0');
+     for(const p of papeis){
+      const dados={...ficha,'Código':codigo};
+      if(p!=='colaborador')delete dados['Dados bancários'];
+      teste.cadastros.push({papel:p,dados});
+     }
+    }else{
+     const {data,error}=await client.rpc('inova_testes_cadastrar_pessoa',{papeis,ficha});
+     if(error || !data)throw Error();
+     codigo=data;
+    }
+    if(isCurrent() && f.isConnected)voltar(codigo+(teste?' criado em Teste.':' cadastrado.'));
+   }catch{msg.textContent='Não foi possível salvar o cadastro. Confira os campos e tente novamente.';}
+   finally{enviar.disabled=false;}
+  });
+ }
+ function menusCadastros(){
+  const menus=[['cliente','Clientes','Novo cliente'],['fornecedor','Fornecedores','Novo fornecedor'],
+   ['colaborador','Colaboradores','Novo colaborador'],['materiais','Materiais','Novo material']];
+  host.innerHTML='<nav class="inova-cadastros-nav" aria-label="Cadastros">'+menus.map(([key,nome])=>botao(nome,'data-cadastro="'+key+'" aria-pressed="false"')).join('')+'</nav><div data-tela-cadastro></div>';
+  const tela=host.querySelector('[data-tela-cadastro]'), botoes=[...host.querySelectorAll('[data-cadastro]')];
+  function abrir(key,mensagem){
+   const [,titulo,novo]=menus.find(item=>item[0]===key);
+   for(const b of botoes)b.setAttribute('aria-pressed',String(b.dataset.cadastro===key));
+   tela.innerHTML='<div class="inova-compras-nav">'+botao(novo,'data-novo-cadastro')+'</div><p data-aviso-cadastro role="status"></p><div data-cadastro-lista></div>';
+   tela.querySelector('[data-aviso-cadastro]').textContent=mensagem||'';
+   const lista=tela.querySelector('[data-cadastro-lista]');
+   if(key==='materiais')void estoqueMinimo(lista,undefined,titulo);
+   else void pessoas(lista,key);
+   tela.querySelector('[data-novo-cadastro]').addEventListener('click',()=>{
+    if(key!=='materiais'){fichaPessoa(tela,key,m=>abrir(key,m));return;}
+    tela.innerHTML='<div class="inova-compras-nav">'+botao('Voltar para Materiais','data-voltar-materiais')+'</div><div data-form-material></div>';
+    tela.querySelector('[data-voltar-materiais]').addEventListener('click',()=>abrir(key));
+    adicionarProduto(tela.querySelector('[data-form-material]'),undefined,true);
+   });
+  }
+  for(const b of botoes)b.addEventListener('click',()=>abrir(b.dataset.cadastro));
+  abrir('cliente');
+ }
+
  let view = '';
  let situacaoLista = 'pendente';
  if (area === 'compras') {
@@ -462,11 +576,11 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    if(isCurrent())aviso.textContent=total ? total+' '+(total===1?'produto em alerta de compra':'produtos em alerta de compra') : '';
   }catch{if(isCurrent())aviso.textContent='Não foi possível consultar os alertas de estoque.';}
  }
- function adicionarProduto(extra, categoria) {
-  extra.innerHTML='<h2>Adicionar produto de compra</h2><form class="inova-compras"><div class="inova-cabecalho-sc inova-cadastro-produto'+(categoria?' inova-cadastro-categoria':'')+'">'+
-   campo('Código','<input readonly value="Automático (CDE)">')+
-   campo('Descrição do produto','<input name="descricao" maxlength="160" required>')+
-   (categoria ? '<input type="hidden" name="tipo" value="'+categoria+'">' : campo('Tipo','<select name="tipo">'+opcoes(tipos)+'</select>'))+
+ function adicionarProduto(extra, categoria, material=false) {
+  extra.innerHTML='<h2>'+(material?'Novo material':'Adicionar produto de compra')+'</h2><form class="inova-compras"><div class="inova-cabecalho-sc inova-cadastro-produto'+(categoria?' inova-cadastro-categoria':'')+'">'+
+   campo(material?'Código de cadastro de produto':'Código','<input readonly value="Automático ('+(material?'CCP':'CDE')+')">')+
+   campo(material?'Nome do material':'Descrição do produto','<input name="descricao" maxlength="160" required>')+
+   (categoria ? '<input type="hidden" name="tipo" value="'+categoria+'">' : campo(material?'Categoria de estoque':'Tipo','<select name="tipo">'+opcoes(tipos)+'</select>'))+
    '</div><button class="inova-controle" type="submit">Salvar produto</button><p role="status"></p></form>';
   const f=extra.querySelector('form'), mensagem=f.querySelector('p'), enviar=f.querySelector('button');
   f.addEventListener('submit',async event=>{
@@ -481,9 +595,13 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
      const lista=await produtos();
      teste.sequenciaProdutos ??= 0;
      do {
-      codigo='CDE-'+String(++teste.sequenciaProdutos).padStart(4,'0');
+      codigo=(material?'CCP-':'CDE-')+String(++teste.sequenciaProdutos).padStart(material?5:4,'0');
      } while(lista.some(p=>p.codigo===codigo));
      lista.push({...item,codigo,fisico:0,reservado:0,minimo:null});
+    }else if(material){
+     const {data,error}=await client.rpc('inova_testes_cadastrar_material',{nome:item.descricao,categoria:item.tipo});
+     if(error || !data)throw Error();
+     codigo=data;
     }else{
      const {data,error}=await client.from(catalogo).insert(item).select('codigo').single();
      if(error)throw error;
@@ -549,6 +667,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   }catch{mensagem.textContent='Não foi possível carregar o estoque mínimo.';}
  }
 
+ if(area==='cadastros') {menusCadastros();return;}
  if(area==='estoque') {
   host.classList.add('inova-estoque-categorias');
   const grupos=[
