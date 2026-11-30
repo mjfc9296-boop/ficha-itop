@@ -29,7 +29,13 @@ const estilos = `
 #inova-blocos .inova-comercial button.inova-controle {min-height:31px;padding:5px 9px!important;font-size:12px!important}
 #inova-blocos .inova-comercial .com-abas button {text-align:center}
 #inova-blocos .inova-comercial nav summary {font-size:11px;padding:6px 5px;text-transform:uppercase}
-#inova-blocos .inova-comercial nav button.inova-controle {min-height:28px;padding:4px 8px!important}
+#inova-blocos.active:not([hidden]) .inova-area.inova-comercial nav button.inova-controle {
+ min-height:28px;padding:4px 8px!important;background:transparent!important;
+ border-color:transparent!important;box-shadow:none!important;color:#24484d!important;-webkit-text-fill-color:#24484d!important;
+}
+#inova-blocos.active:not([hidden]) .inova-area.inova-comercial nav button.inova-controle[aria-pressed="true"] {
+ color:#6d3ae0!important;-webkit-text-fill-color:#6d3ae0!important;
+}
 #inova-blocos .inova-comercial nav input {min-height:30px;font-size:12px!important;text-align:left!important;margin-bottom:4px}
 #inova-blocos .inova-comercial nav details:not([open]) {margin-bottom:4px}
 @media(max-width:700px){#inova-blocos .inova-comercial .com-filtros-principais {grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -76,7 +82,7 @@ export async function mountComercial(panel,client,current,teste) {
  const host=document.createElement('div');
  host.className='inova-area inova-comercial';
  host.innerHTML=`<style>${estilos}</style><nav aria-label="Áreas do Comercial">
- <input type="search" data-com-menu-busca aria-label="Buscar tela ou aba" placeholder="Buscar tela ou aba">
+ <input type="search" data-com-menu-busca aria-label="Buscar" placeholder="Buscar">
  <details open><summary>Vendas</summary>${['crm','propostas','pedidos','pdv'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
  <details><summary>Pós-venda</summary>${['expedicao','devolucoes'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
  <details open><summary>Equipe e ferramentas</summary>${['vendedores','plantas','automacoes'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
