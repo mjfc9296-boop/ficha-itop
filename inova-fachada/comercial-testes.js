@@ -25,7 +25,11 @@ const estilos = `
 #inova-blocos .inova-comercial .com-filtros-principais label {font-size:12px}
 #inova-blocos .inova-comercial .com-filtros-principais input[type=search] {text-align:left!important}
 #inova-blocos .inova-comercial .com-abas-pedidos {display:grid;grid-template-columns:repeat(5,minmax(0,115px))}
-#inova-blocos .inova-comercial .com-abas-crm {display:grid;grid-template-columns:repeat(5,minmax(0,150px))}
+#inova-blocos .inova-comercial .com-abas-crm {display:grid;align-items:stretch;grid-auto-rows:1fr;grid-template-columns:repeat(5,minmax(0,150px))}
+#inova-blocos .inova-comercial .com-abas-crm button.inova-controle {
+ display:grid;place-items:center;width:100%;min-width:0;min-height:46px;
+ margin:0!important;white-space:normal;line-height:1.2!important;
+}
 #inova-blocos .inova-comercial button.inova-controle {min-height:31px;padding:5px 9px!important;font-size:12px!important}
 #inova-blocos .inova-comercial .com-abas button {text-align:center}
 #inova-blocos .inova-comercial nav summary {font-size:11px;padding:6px 5px;text-transform:uppercase}
