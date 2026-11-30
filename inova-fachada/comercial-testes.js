@@ -15,7 +15,6 @@ const etapas = ['Novo contato','Proposta','Negociação','Implantação','Venda 
 const estilos = `
 #inova-blocos .inova-comercial {display:grid;grid-template-columns:180px minmax(0,1fr);gap:18px;color:#24484d}
 #inova-blocos .inova-comercial nav {background:#eff7f7;border:1px solid #d8ebec;border-radius:12px;padding:8px;align-self:start}
-#inova-blocos .inova-comercial nav summary {padding:8px;cursor:pointer}
 #inova-blocos .inova-comercial nav button {display:block;width:100%;margin:3px 0!important}
 #inova-blocos .inova-comercial :is(.com-barra,.com-titulo,.com-abas) {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
 #inova-blocos .inova-comercial .com-titulo {justify-content:space-between}
@@ -32,7 +31,13 @@ const estilos = `
 }
 #inova-blocos .inova-comercial button.inova-controle {min-height:31px;padding:5px 9px!important;font-size:12px!important}
 #inova-blocos .inova-comercial .com-abas button {text-align:center}
-#inova-blocos .inova-comercial nav summary {font-size:11px;padding:6px 5px;text-transform:uppercase}
+#inova-blocos .inova-comercial nav > details > summary {
+ box-sizing:border-box;width:100%;height:30px;align-content:center;padding:3px 7px;
+ border-radius:5px;background:var(--inova-verde-320c,#009ca6);color:#fff;
+ cursor:pointer;font-size:10px;line-height:11px;text-transform:uppercase;
+}
+#inova-blocos .inova-comercial nav > details > summary:focus-visible {outline:2px solid #6d3ae0;outline-offset:2px}
+#inova-blocos .inova-comercial nav > details + details {margin-top:4px}
 #inova-blocos.active:not([hidden]) .inova-area.inova-comercial nav button.inova-controle {
  min-height:28px;padding:4px 8px!important;background:transparent!important;
  border-color:transparent!important;box-shadow:none!important;color:#24484d!important;-webkit-text-fill-color:#24484d!important;
@@ -41,7 +46,6 @@ const estilos = `
  color:#6d3ae0!important;-webkit-text-fill-color:#6d3ae0!important;
 }
 #inova-blocos .inova-comercial nav input {min-height:30px;font-size:12px!important;text-align:left!important;margin-bottom:4px}
-#inova-blocos .inova-comercial nav details:not([open]) {margin-bottom:4px}
 @media(max-width:700px){#inova-blocos .inova-comercial .com-filtros-principais {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:440px){#inova-blocos .inova-comercial :is(.com-abas-pedidos,.com-abas-crm) {grid-template-columns:repeat(3,minmax(0,1fr))}}
 #inova-blocos .inova-comercial .com-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:0 0 14px}
@@ -63,7 +67,8 @@ const estilos = `
 #inova-blocos .inova-comercial .com-colunas {margin-bottom:12px}
 #inova-blocos .inova-comercial .com-colunas label {display:inline-flex;align-items:center;margin-right:10px}
 #inova-blocos .inova-comercial .com-colunas input {width:auto;min-height:0}
-@media(max-width:880px){#inova-blocos .inova-comercial {grid-template-columns:minmax(0,1fr)} #inova-blocos .inova-comercial nav {display:flex;flex-wrap:wrap;gap:10px}}
+@media(max-width:880px){#inova-blocos .inova-comercial {grid-template-columns:minmax(0,1fr)} #inova-blocos .inova-comercial nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px} #inova-blocos .inova-comercial nav > input {grid-column:1/-1} #inova-blocos .inova-comercial nav > details + details {margin-top:0}}
+@media(max-width:460px){#inova-blocos .inova-comercial nav {grid-template-columns:minmax(0,1fr)}}
 `;
 
 function exportar(rows,tipo) {
