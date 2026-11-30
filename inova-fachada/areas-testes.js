@@ -342,40 +342,58 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    if(!entrada.hidden){entrada.hidden=true;return;}
    entrada.hidden=false;entrada.textContent='Consultando estoque…';b.disabled=true;
    try{
-    const estoque=(await produtos()).filter(p=>categoriaProduto(p)===categoria(row.tipo));
+    const estoque=await produtos();
     if(!isCurrent() || !entrada.isConnected)return;
     entrada.replaceChildren();
-    if(!estoque.length){entrada.textContent='Cadastre o produto na categoria '+categoria(row.tipo)+' antes de finalizar.';return;}
+    const categoriaLabel=document.createElement('label');
+    categoriaLabel.textContent='Categoria de destino no Estoque';
+    const categoriaSelect=document.createElement('select');
+    categoriaSelect.add(new Option('Selecione a categoria',''));
+    for(const [tipo,nome] of categoriasEstoque)categoriaSelect.add(new Option(nome,tipo));
+    categoriaLabel.append(categoriaSelect);
     const label=document.createElement('label');label.textContent='SKU de destino';
-    const select=document.createElement('select');select.add(new Option('Selecione o item',''));
-    for(const p of estoque)select.add(new Option(p.codigo+' · '+p.descricao,p.codigo));
+    const select=document.createElement('select');
     label.append(select);
+    const aviso=document.createElement('p');aviso.setAttribute('role','status');
     const quantidade=Number(row.quantidade)*Number(cotacao?.unidades_por_embalagem ?? row.unidades_por_embalagem ?? 1);
     const resumo=document.createElement('p');resumo.textContent='Entrada prevista: '+quantidade.toLocaleString('pt-BR')+' unidades.';
     const confirmar=document.createElement('button');confirmar.type='button';confirmar.className='inova-controle';confirmar.textContent='Confirmar recebimento';
+    function carregarItens(){
+     const tipo=categoriaSelect.value;
+     const itens=tipo?estoque.filter(p=>categoriaProduto(p)===tipo):[];
+     select.replaceChildren(new Option(tipo?'Selecione o item':'Escolha a categoria primeiro',''));
+     for(const p of itens)select.add(new Option(p.codigo+' · '+p.descricao,p.codigo));
+     aviso.textContent=tipo?'Se o item do pedido não estiver na lista, cadastre-o em Cadastros → Materiais nesta categoria.':'';
+     select.disabled=!itens.length;
+     confirmar.disabled=true;
+    }
+    categoriaSelect.addEventListener('change',carregarItens);
+    select.addEventListener('change',()=>{confirmar.disabled=!select.value;});
+    carregarItens();
     confirmar.addEventListener('click',async()=>{
-     if(!select.value){select.focus();return;}
+     const tipo=categoriaSelect.value;
      const destino=select.value;
-     if(!confirm('Confirmar a entrada em estoque da '+numero(row.id)+' no SKU '+destino+'?'))return;
-     confirmar.disabled=true;select.disabled=true;
+     const produto=estoque.find(p=>p.codigo===destino && categoriaProduto(p)===tipo);
+     if(!produto || confirmar.disabled)return;
+     if(!confirm('Confirmar '+numero(row.id)+' ('+row.produto+') em '+tipo+' no SKU '+destino+' · '+produto.descricao+'?'))return;
+     confirmar.disabled=true;select.disabled=true;categoriaSelect.disabled=true;
      try{
       if(teste){
        const pedido=teste.pedidos.find(p=>p.id===row.id);
        if(!pedido || pedido.arquivada_em || pedido.finalizada_em || !pedido.atendida_em || pedido.status!=='aprovada')throw Error('Pedido indisponível para recebimento.');
        if(quantidade<=0 || Math.abs(quantidade-Math.round(quantidade*1000)/1000)>1e-9)throw Error('Quantidade inválida para o estoque.');
-       const produto=estoque.find(p=>p.codigo===destino);
        produto.fisico=Number(produto.fisico)+quantidade;
        Object.assign(pedido,{finalizada_em:new Date().toISOString(),estoque_codigo:destino,estoque_quantidade:quantidade});
       }else{
-       const {error}=await client.rpc('inova_testes_finalizar_compra',{p_id:row.id,p_codigo:destino});
+       const {error}=await client.rpc('inova_testes_finalizar_compra',{p_id:row.id,p_codigo:destino,p_categoria:tipo});
        if(error)throw error;
       }
       alert.textContent=numero(row.id)+(teste?' finalizada na simulação.':' finalizada e lançada no estoque.');
       notificar();await carregar();
      }catch(e){alert.textContent=e.message || 'Não foi possível finalizar esta compra.';}
-     finally{confirmar.disabled=false;select.disabled=false;}
+     finally{confirmar.disabled=false;select.disabled=false;categoriaSelect.disabled=false;}
     });
-    entrada.append(label,resumo,confirmar);
+    entrada.append(categoriaLabel,label,aviso,resumo,confirmar);
    }catch{entrada.textContent='Não foi possível consultar o estoque.';}
    finally{b.disabled=false;}
   });
