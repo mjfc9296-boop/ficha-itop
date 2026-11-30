@@ -113,7 +113,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    (!banco?bloco('Dados fiscais',grade(campo('Indicador da IE','<select name="indicador"><option>Não informado</option><option>Contribuinte</option><option>Contribuinte isento</option><option>Não contribuinte</option></select>')+
     input('Inscrição estadual','ie','maxlength="40"')+input('Inscrição municipal','im','maxlength="40"'))):'')+
    bloco('Contatos',grade(contatos.map(([legenda,key])=>'<div><div data-contatos="'+key+'"></div>'+botao('Adicionar '+legenda,'data-add-contato="'+key+'"')+'</div>').join('')))+
-   bloco('Categorias e endereço',grade(input('Categorias','categorias','maxlength="150" placeholder="Separe por vírgulas"')+input('CEP','cep','inputmode="numeric" maxlength="9" placeholder="00000-000"')+
+   bloco(papel==='fornecedor'?'Endereço':'Categorias e endereço',grade((papel==='fornecedor'?'':input('Categorias','categorias','maxlength="150" placeholder="Separe por vírgulas"'))+input('CEP','cep','inputmode="numeric" maxlength="9" placeholder="00000-000"')+
     input('Número','numero','maxlength="20"')+input('Logradouro','logradouro','maxlength="160"')+input('Bairro','bairro','maxlength="100"')+
     input('Complemento','complemento','maxlength="100"')+input('Cidade','cidade','maxlength="100"')+input('UF','uf','maxlength="2"'))+'<p data-cep-status role="status"></p>')+
    campo('Observações','<textarea name="obs" rows="3" maxlength="2000"></textarea>')+
@@ -146,8 +146,30 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   });
   for(const [legenda,key,tipo] of contatos){
    const lista=f.querySelector('[data-contatos="'+key+'"]'), bot=f.querySelector('[data-add-contato="'+key+'"]');
-   const adicionar=()=>{lista.insertAdjacentHTML('beforeend',input(legenda+' '+(lista.children.length+1),key,'type="'+tipo+'" maxlength="120"'));bot.disabled=lista.children.length>=5;};
-   adicionar();bot.addEventListener('click',()=>{adicionar();lista.lastElementChild.querySelector('input').focus();});
+   function atualizarContatos(){
+    [...lista.children].forEach((linha,i)=>{
+     const numero=i+1;
+     linha.querySelector('[data-rotulo-contato]').textContent=legenda+' '+numero;
+     linha.querySelector('[data-remover-contato]').setAttribute('aria-label','Remover '+legenda+' '+numero);
+    });
+    bot.disabled=lista.children.length>=5;
+   }
+   function adicionar(){
+    if(lista.children.length>=5)return;
+    const linha=document.createElement('div');
+    linha.className='inova-cadastro-contato';
+    linha.innerHTML='<label><span data-rotulo-contato></span><input name="'+key+'" type="'+tipo+'" maxlength="120"></label>'+
+     (lista.children.length?botao('Remover','data-remover-contato'):'<span data-remover-contato hidden></span>');
+    linha.querySelector('button')?.addEventListener('click',()=>{
+     linha.remove();
+     atualizarContatos();
+     bot.focus();
+    });
+    lista.append(linha);
+    atualizarContatos();
+   }
+   adicionar();
+   bot.addEventListener('click',()=>{adicionar();lista.lastElementChild.querySelector('input').focus();});
   }
   f.querySelector('[data-cancelar]').addEventListener('click',()=>{if(!enviar.disabled)voltar();});
   f.addEventListener('submit',async e=>{
