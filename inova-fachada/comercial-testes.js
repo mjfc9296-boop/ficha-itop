@@ -24,9 +24,9 @@ const estilos = `
 #inova-blocos .inova-comercial .com-filtros-principais label {font-size:12px}
 #inova-blocos .inova-comercial .com-filtros-principais input[type=search] {text-align:left!important}
 #inova-blocos .inova-comercial .com-abas-pedidos {display:grid;grid-template-columns:repeat(5,minmax(0,115px))}
-#inova-blocos .inova-comercial .com-abas-crm {display:grid;align-items:stretch;grid-auto-rows:1fr;grid-template-columns:repeat(5,minmax(0,150px))}
+#inova-blocos .inova-comercial .com-abas-crm {display:grid;align-items:stretch;grid-auto-rows:1fr;grid-template-columns:repeat(5,minmax(0,116px));gap:6px;margin-bottom:7px}
 #inova-blocos .inova-comercial .com-abas-crm button.inova-controle {
- display:grid;place-items:center;width:100%;min-width:0;min-height:46px;
+ display:grid;place-items:center;width:100%;min-width:0;min-height:32px;font-size:11px!important;padding:3px 6px!important;
  margin:0!important;white-space:normal;line-height:1.2!important;
 }
 #inova-blocos .inova-comercial button.inova-controle {min-height:31px;padding:5px 9px!important;font-size:12px!important}
@@ -52,6 +52,12 @@ const estilos = `
 #inova-blocos .inova-comercial .com-cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:0 0 14px}
 #inova-blocos .inova-comercial .com-cards div {padding:12px;background:#e8f6f6;border-radius:9px;border:1px solid #d8ebec}
 #inova-blocos .inova-comercial .com-cards strong {display:block;font-size:20px}
+#inova-blocos .inova-comercial .com-filtros-crm {gap:6px;margin-bottom:6px}
+#inova-blocos .inova-comercial .com-filtros-crm :is(input,select) {height:30px;min-height:30px;font-size:11px!important}
+#inova-blocos .inova-comercial .com-filtros-crm label {font-size:11px}
+#inova-blocos .inova-comercial .com-tabela-crm :is(td,th) {padding:5px 7px;font-size:12px;line-height:1.25}
+#inova-blocos .inova-comercial .com-tabela-crm .com-status {padding:2px 5px}
+#inova-blocos .inova-comercial .com-tabela-crm button.inova-controle {min-height:28px;padding:3px 6px!important;font-size:11px!important;white-space:nowrap}
 #inova-blocos .inova-comercial .com-tabela {overflow:auto;border:1px solid #d8ebec;border-radius:10px}
 #inova-blocos .inova-comercial table {margin:0;width:100%;min-width:580px;border-collapse:collapse}
 #inova-blocos .inova-comercial :is(td,th) {padding:9px;text-align:left;border-bottom:1px solid #d8ebec;white-space:normal;vertical-align:middle}
@@ -70,8 +76,8 @@ const estilos = `
 #inova-blocos .inova-comercial .com-colunas input {width:auto;min-height:0}
 @media(max-width:880px){#inova-blocos .inova-comercial {grid-template-columns:minmax(0,1fr)} #inova-blocos .inova-comercial nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px} #inova-blocos .inova-comercial nav > input {grid-column:1/-1} #inova-blocos .inova-comercial nav > details + details {margin-top:0}}
 @media(max-width:460px){#inova-blocos .inova-comercial nav {grid-template-columns:minmax(0,1fr)}}
-#inova-blocos .inova-comercial .com-acoes-crm {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:1fr;align-items:stretch}
-#inova-blocos .inova-comercial .com-acoes-crm button.inova-controle {display:grid;place-items:center;width:100%;min-width:0;min-height:42px;white-space:normal;text-align:center;line-height:1.2!important;overflow-wrap:anywhere}
+#inova-blocos .inova-comercial .com-acoes-crm {display:grid;grid-template-columns:repeat(6,minmax(0,120px));grid-auto-rows:1fr;align-items:stretch;gap:6px;margin-bottom:7px}
+#inova-blocos .inova-comercial .com-acoes-crm button.inova-controle {display:grid;place-items:center;width:100%;min-width:0;min-height:32px;font-size:11px!important;padding:3px 6px!important;white-space:normal;text-align:center;line-height:1.2!important;overflow-wrap:anywhere}
 #inova-blocos .inova-comercial .com-acoes-crm [data-com-filtro] {grid-column:1/-1;max-width:240px}
 @media(max-width:760px){#inova-blocos .inova-comercial .com-acoes-crm {grid-template-columns:repeat(3,minmax(0,1fr))}}
 `;
@@ -146,7 +152,7 @@ export async function mountComercial(panel,client,current,teste) {
   const vendedores=[...new Set(daTela().map(r=>r.dados.vendedor).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   controles.innerHTML=`<div class="com-titulo"><h2>${nomes[tela]}</h2><div class="com-barra">${botao('Exportar CSV','data-acao="exportar"')}${botao(labels,'data-acao="incluir"')}</div></div>
   <div class="com-cards" data-com-cards></div><div class="com-abas${pedidos?' com-abas-pedidos':crm?' com-abas-crm':''}" data-com-abas></div>
-  <div class="com-filtros-principais">
+  <div class="com-filtros-principais${crm?' com-filtros-crm':''}">
    <input type="search" aria-label="Pesquisar" placeholder="Pesquisar por cliente, código ou responsável" value="${esc(busca)}">
    <select data-vendedor aria-label="Vendedor">${opcao('','Todos os vendedores',vendedor)}${vendedores.map(v=>opcao(v,v,vendedor)).join('')}</select>
    <label>Data inicial<input type="date" data-periodo="inicio" value="${inicio}"></label>
@@ -193,7 +199,7 @@ export async function mountComercial(panel,client,current,teste) {
    return;
   }
   const cols=colunas().filter(([nome])=>!colunasOcultas.has(tela+nome));
-  resultado.innerHTML=`<div class="com-tabela"><table><thead><tr>${cols.map(([n])=>`<th scope="col">${n}</th>`).join('')}<th scope="col">Ações</th></tr></thead>
+  resultado.innerHTML=`<div class="com-tabela${crm?' com-tabela-crm':''}"><table><thead><tr>${cols.map(([n])=>`<th scope="col">${n}</th>`).join('')}<th scope="col">Ações</th></tr></thead>
   <tbody>${visiveis.map(r=>'<tr>'+cols.map(([,f])=>`<td>${f(r)}</td>`).join('')+`<td>${abrir(r)}</td></tr>`).join('')}</tbody></table></div>`;
  }
  function editar(row) {
