@@ -711,24 +711,44 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   host.classList.add('inova-estoque-categorias');
   const grupos=[
    ['Produtos',['Produtos e serviços','Equipamentos','Lotes de entrada','Notas de entrada']],
-   ['Movimentações',['Movimentações','Transferências','Solicitações de técnicos','Testes','Defeitos e perdas','Log do estoque']],
+   ['Movimentações',['Ajuste manual','Transferências','Solicitações de técnicos','Testes','Defeitos e perdas']],
    ['Saldo',['Locais']]
   ];
-  host.innerHTML='<section class="inova-estoque-painel" aria-label="Categorias de estoque"><nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
+  host.innerHTML='<div data-estoque-menu><div class="inova-compras-nav">'+
+   botao('Log do estoque','data-estoque-pagina')+'</div><section class="inova-estoque-painel" aria-label="Categorias de estoque"><nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
    categoriasEstoque
      .map(([tipo,rotulo])=>{
      const [sigla,nome]=rotulo.split(' - ');
      return botao('<span class="inova-estoque-sigla">'+sigla+'</span><span class="inova-estoque-nome">'+nome+'</span>','data-categoria="'+tipo+'" aria-pressed="false"');
     }).join('')+
-   '</nav><div data-estoque-categoria hidden></div></section>'+
+   '</nav></section>'+
    '<section class="inova-estoque-painel" aria-label="Operações de estoque"><nav class="inova-estoque-grupos" aria-label="Menus de estoque">'+
    grupos.map(([nome,paginas],i)=>'<div>'+botao(nome,'data-estoque-grupo aria-expanded="false" aria-controls="inova-estoque-grupo-'+i+'"')+
     '<div id="inova-estoque-grupo-'+i+'" class="inova-estoque-submenu" hidden>'+paginas.map(pagina=>botao(pagina,'data-estoque-pagina aria-pressed="false"')).join('')+'</div></div>').join('')+
-   '</nav><div data-estoque-operacao hidden></div></section>';
-  const conteudo=host.querySelector('[data-estoque-categoria]');
+   '</nav></section></div><section data-estoque-tela hidden>'+botao('Voltar ao menu do estoque','data-estoque-voltar')+'<div data-estoque-operacao></div></section>';
+  const menuEstoque=host.querySelector('[data-estoque-menu]');
+  const tela=host.querySelector('[data-estoque-tela]');
+  const voltar=host.querySelector('[data-estoque-voltar]');
   const operacao=host.querySelector('[data-estoque-operacao]');
   const categorias=[...host.querySelectorAll('[data-categoria]')];
   const paginas=[...host.querySelectorAll('[data-estoque-pagina]')];
+  let origem;
+  const abrirTela = controle => {
+   origem=controle;
+   menuEstoque.hidden=true;
+   tela.hidden=false;
+   const destino=document.createElement('div');
+   operacao.replaceChildren(destino);
+   voltar.focus();
+   return destino;
+  };
+  voltar.addEventListener('click',()=>{
+   operacao.replaceChildren();
+   tela.hidden=true;
+   menuEstoque.hidden=false;
+   for(const botao of [...paginas,...categorias])botao.setAttribute('aria-pressed','false');
+   origem?.focus();
+  });
   for(const menu of host.querySelectorAll('[data-estoque-grupo]'))menu.addEventListener('click',()=>{
    const aberto=menu.getAttribute('aria-expanded')!=='true';
    menu.setAttribute('aria-expanded',String(aberto));
@@ -737,12 +757,15 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   for(const pagina of paginas)pagina.addEventListener('click',()=>{
    for(const b of categorias)b.setAttribute('aria-pressed','false');
    for(const b of paginas)b.setAttribute('aria-pressed',String(b===pagina));
-   const destino=document.createElement('div');
-   conteudo.hidden=true;
-   conteudo.replaceChildren();
-   operacao.hidden=false;
-   operacao.replaceChildren(destino);
+   const destino=abrirTela(pagina);
    const nome=pagina.textContent.trim();
+   if(nome==='Ajuste manual' || nome==='Log do estoque'){
+    destino.textContent='Carregando estoque…';
+    import('./estoque-ajustes.js?v=1').then(({montarAjustes})=>{
+     if(isCurrent() && destino.isConnected) return montarAjustes(destino,client,produtos,teste,nome==='Ajuste manual');
+    }).catch(()=>{destino.textContent='Não foi possível abrir as movimentações.';});
+    return;
+   }
    if(nome==='Testes'){
     destino.textContent='Carregando laudos…';
     import('./laudos-laboratorio.js?v=3').then(({montarLaudos})=>{
@@ -764,9 +787,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    const tipo=b.dataset.categoria;
    for(const pagina of paginas)pagina.setAttribute('aria-pressed','false');
    for(const control of categorias)control.setAttribute('aria-pressed',String(control===b));
-   operacao.hidden=true;
-   operacao.replaceChildren();
-   conteudo.hidden=false;
+   const conteudo=abrirTela(b);
    conteudo.innerHTML='<div class="inova-compras-nav" aria-label="Cadastros de '+tipo+'">'+
     botao('Itens cadastrados','data-estoque-itens aria-pressed="true"')+
     botao('Novo cadastro','data-estoque-novo aria-pressed="false"')+'</div><div data-estoque-sub></div>';
