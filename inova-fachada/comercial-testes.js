@@ -33,7 +33,7 @@ const estilos = `
 #inova-blocos .inova-comercial .com-abas button {text-align:center}
 #inova-blocos .inova-comercial nav > details > summary {
  box-sizing:border-box;width:100%;height:30px;align-content:center;padding:3px 7px;
- border-radius:5px;background:var(--inova-verde-320c,#009ca6);color:#fff;
+ border-radius:5px;background:var(--inova-fundo-botao,#064d42);color:#fff;
  cursor:pointer;font-size:10px;line-height:11px;text-transform:uppercase;
 }
 #inova-blocos .inova-comercial nav > details > summary:focus-visible {outline:2px solid #6d3ae0;outline-offset:2px}
