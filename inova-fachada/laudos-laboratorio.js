@@ -1,5 +1,13 @@
 const bucket = 'inova-laudos-laboratorio';
 const capasAceitas = ['image/jpeg', 'image/png', 'image/webp'];
+const meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+function competencia(titulo) {
+ const partes = /^([a-z]{3})\s*(\d{4})$/i.exec(titulo);
+ if (!partes) return 0;
+ const mes = meses.indexOf(partes[1].toLowerCase());
+ return mes < 0 ? 0 : Number(partes[2]) * 12 + mes;
+}
+
 const limiteBytes = 50 * 1024 * 1024;
 
 export async function montarLaudos(destino, client) {
@@ -9,18 +17,12 @@ export async function montarLaudos(destino, client) {
    .inova-laudos form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:14px 0; }
    .inova-laudos form label { display:grid; gap:5px; min-width:0; max-width:100%; }
    .inova-laudos form input { max-width:100%; }
-   .inova-laudos-lista { display:grid; gap:10px; }
-   .inova-laudos-lista a { display:grid; grid-template-columns:minmax(0, 280px) minmax(0, 1fr);
-    align-items:center; gap:16px; padding:8px; color:inherit; text-decoration:none; overflow-wrap:anywhere;
-    background:white; border:1px solid #dce5e1; border-radius:10px; }
-   .inova-laudos-lista img { display:block; width:100%; max-height:145px; aspect-ratio:1744 / 902;
-    object-fit:contain; background:#f5f6f8; border-radius:6px; }
-   .inova-laudos-info { display:grid; justify-items:start; gap:8px; grid-column:2; }
-   .inova-laudos-acao { display:inline-block; padding:5px 12px; border-radius:6px; background:#161616;
-    color:white; font-size:.85em; }
-   @media (max-width:600px) {
-    .inova-laudos-lista a { grid-template-columns:minmax(0, 44%) minmax(0, 1fr); gap:8px; }
-   }
+   .inova-laudos-lista { display:flex; align-items:flex-start; gap:8px; overflow-x:auto; padding:3px; }
+   .inova-laudos-lista a { display:grid; place-items:center; flex:0 0 140px; width:140px;
+    aspect-ratio:1744 / 902; border-radius:4px; background:#383838; color:white;
+    text-align:center; overflow:hidden; overflow-wrap:anywhere; }
+   .inova-laudos-lista a:focus-visible { outline:2px solid #008f72; outline-offset:1px; }
+   .inova-laudos-lista img { display:block; width:100%; height:100%; object-fit:contain; }
   </style>
   <section class="inova-laudos">
    <h2>Testes de laboratório</h2>
@@ -39,7 +41,7 @@ export async function montarLaudos(destino, client) {
 
  async function carregar() {
   status.textContent = 'Carregando laudos…';
-  const itens = document.createDocumentFragment();
+  const itens = [];
   try {
    const tamanhoPagina = 50;
    for (let offset = 0; ; offset += tamanhoPagina) {
@@ -58,6 +60,8 @@ export async function montarLaudos(destino, client) {
      const titulo = name.replace(/^\d+-[a-f\d-]{36}-/, '').replace(/\.pdf$/, '').replace(/_/g, ' ');
      const link = document.createElement('a');
      link.href = href;
+     link.setAttribute('aria-label', 'Visualizar PDF — ' + titulo);
+     link.title = 'Visualizar PDF — ' + titulo;
      link.target = '_blank';
      link.rel = 'noopener noreferrer';
      const capa = links.get('capas/' + name);
@@ -67,22 +71,16 @@ export async function montarLaudos(destino, client) {
       imagem.alt = '';
       imagem.loading = 'lazy';
       link.append(imagem);
+     } else {
+      link.textContent = titulo;
      }
-     const rotulo = document.createElement('span');
-     rotulo.className = 'inova-laudos-info';
-     const nomeLaudo = document.createElement('strong');
-     nomeLaudo.textContent = titulo;
-     const acao = document.createElement('span');
-     acao.className = 'inova-laudos-acao';
-     acao.textContent = 'Visualizar PDF';
-     rotulo.append(nomeLaudo, acao);
-     link.append(rotulo);
-     itens.append(link);
+     itens.push({ordem:competencia(titulo), link});
     }
     if (data.length < tamanhoPagina) break;
    }
-   status.textContent = itens.childElementCount ? '' : 'Nenhum laudo cadastrado.';
-   lista.replaceChildren(itens);
+   itens.sort((a, b) => b.ordem - a.ordem);
+   status.textContent = itens.length ? '' : 'Nenhum laudo cadastrado.';
+   lista.replaceChildren(...itens.map(item => item.link));
   } catch {
    status.textContent = 'Não foi possível carregar os laudos. Abra Testes novamente para tentar de novo.';
   }
