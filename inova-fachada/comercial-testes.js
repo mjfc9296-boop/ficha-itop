@@ -12,9 +12,23 @@ const botao = (texto, attrs='') => `<button type="button" class="inova-controle"
 const valor = r => Number(r.dados.valor) || 0;
 const soma = rows => rows.reduce((total,row)=>total+valor(row),0);
 const etapas = ['Novo contato','Proposta','Negociação','Implantação','Venda concluída','Perda'];
+const camposCrm = [
+ ['Cliente','cliente'], ['Cidade / UF','cidade'], ['Responsável','vendedor'], ['Nº da lead','codigo'],
+ ['Lead','titulo'], ['Estágio','estagio'], ['Situação','status'], ['Motivo da perda','motivo_perda','text'],
+ ['Data da proposta','data','date'], ['Valor da proposta','valor','money'],
+ ['Último comentário','comentario','textarea'], ['Autor do comentário','autor_comentario','text'],
+ ['Data do comentário','data_comentario','datetime-local'], ['Último contato','ultimo_contato','datetime-local'],
+ ['Situação do contato','contato'], ['Próxima ação','proxima_acao','text'],
+ ['Prazo da próxima ação','prazo_acao','datetime-local'], ['Pendências','pendencias']
+];
+const camposAdicionais = camposCrm.filter(([,,tipo])=>['text','textarea','datetime-local'].includes(tipo));
+const valorCampo = (r,nome,key) => key==='codigo' ? r?.dados.origem?.[nome] ?? r?.codigo :
+ r?.dados[key] ?? r?.dados.origem?.[nome] ?? '';
+const botoesMenu = new WeakMap();
 const estilos = `
-#inova-blocos .inova-comercial {display:grid;grid-template-columns:180px minmax(0,1fr);gap:18px;color:#24484d}
-#inova-blocos .inova-comercial nav {background:#eff7f7;border:1px solid #d8ebec;border-radius:12px;padding:8px;align-self:start}
+#inova-blocos .inova-comercial {display:block;min-width:0;color:#24484d}
+#inova-blocos .inova-comercial nav {position:fixed;inset:auto;margin:0;width:min(220px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box;background:#fff;border:1px solid #d8ebec;border-radius:12px;padding:8px;box-shadow:0 8px 24px #1938392b}
+#inova-blocos .inova-comercial nav[popover]:not(:popover-open) {display:none}
 #inova-blocos .inova-comercial nav button {display:block;width:100%;margin:3px 0!important}
 #inova-blocos .inova-comercial :is(.com-barra,.com-titulo,.com-abas) {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
 #inova-blocos .inova-comercial .com-titulo {justify-content:space-between}
@@ -40,7 +54,7 @@ const estilos = `
 #inova-blocos .inova-comercial nav > details > summary:focus-visible {outline:2px solid #6d3ae0;outline-offset:2px}
 #inova-blocos .inova-comercial nav > details + details {margin-top:4px}
 #inova-blocos.active:not([hidden]) .inova-area.inova-comercial nav button.inova-controle {
- min-height:28px;padding:4px 8px!important;background:transparent!important;
+ min-height:25px;padding:3px 7px!important;font-size:11px!important;line-height:1.2!important;white-space:nowrap;text-align:left;background:transparent!important;
  border-color:transparent!important;box-shadow:none!important;color:#24484d!important;-webkit-text-fill-color:#24484d!important;
 }
 #inova-blocos.active:not([hidden]) .inova-area.inova-comercial nav button.inova-controle:is([aria-pressed="true"],:active) {
@@ -60,7 +74,21 @@ const estilos = `
 #inova-blocos .inova-comercial .com-tabela-crm button.inova-controle {min-height:28px;padding:3px 6px!important;font-size:11px!important;white-space:nowrap}
 #inova-blocos .inova-comercial .com-tabela {overflow:auto;border:1px solid #d8ebec;border-radius:10px}
 #inova-blocos .inova-comercial table {margin:0;width:100%;min-width:580px;border-collapse:collapse}
-#inova-blocos .inova-comercial :is(td,th) {padding:9px;text-align:left;border-bottom:1px solid #d8ebec;white-space:normal;vertical-align:middle}
+#inova-blocos .inova-comercial :is(td,th) {padding:5px 7px;font-size:12px;line-height:1.25;text-align:left;border-bottom:1px solid #d8ebec;white-space:normal;vertical-align:middle}
+#inova-blocos .inova-comercial :is(td,th):last-child {white-space:nowrap}
+#inova-blocos .inova-comercial .com-tabela-crm table {width:max-content;min-width:100%}
+#inova-blocos .inova-comercial .com-tabela-crm td {max-width:260px;overflow-wrap:anywhere}
+#inova-blocos .inova-comercial .com-tabela-crm th {white-space:nowrap}
+#inova-blocos .inova-comercial .com-tabela-crm :is(td,th):last-child {position:sticky;right:0;background:#f2fafa;text-align:center}
+#inova-blocos .inova-comercial .com-menu-registro {position:fixed;inset:auto;margin:0;min-width:155px;padding:6px;background:#fff;border:1px solid #d8ebec;border-radius:9px;box-shadow:0 6px 20px #1938392b}
+#inova-blocos .inova-comercial .com-menu-registro button {display:block;width:100%;margin:3px 0!important;text-align:left;font-size:11px!important}
+#inova-blocos .inova-comercial dialog.com-ficha-crm {width:min(790px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;overflow:auto;box-sizing:border-box;background:#fff;color:#24484d}
+#inova-blocos .inova-comercial dialog.com-ficha-crm::backdrop {background:#18343577}
+#inova-blocos .inova-comercial .com-ficha-crm form {font-size:12px}
+#inova-blocos .inova-comercial .com-ficha-crm form label {display:grid;gap:3px;min-width:0}
+#inova-blocos .inova-comercial .com-ficha-crm form :is(input:not([type=checkbox]),select,textarea) {width:100%;min-width:0;box-sizing:border-box;font-size:12px!important}
+#inova-blocos .inova-comercial .com-observacao,#inova-blocos .inova-comercial .com-ficha-acoes {grid-column:1/-1}
+#inova-blocos .inova-comercial .com-ficha-acoes {display:flex;gap:6px;flex-wrap:wrap}
 #inova-blocos .inova-comercial th {background:#def2f2}
 #inova-blocos .inova-comercial small {display:block;color:#526e73}
 #inova-blocos .inova-comercial .com-status {display:inline-block;padding:3px 7px;background:#e7f6f6;border-radius:6px}
@@ -74,8 +102,6 @@ const estilos = `
 #inova-blocos .inova-comercial .com-colunas {margin-bottom:12px}
 #inova-blocos .inova-comercial .com-colunas label {display:inline-flex;align-items:center;margin-right:10px}
 #inova-blocos .inova-comercial .com-colunas input {width:auto;min-height:0}
-@media(max-width:880px){#inova-blocos .inova-comercial {grid-template-columns:minmax(0,1fr)} #inova-blocos .inova-comercial nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px} #inova-blocos .inova-comercial nav > input {grid-column:1/-1} #inova-blocos .inova-comercial nav > details + details {margin-top:0}}
-@media(max-width:460px){#inova-blocos .inova-comercial nav {grid-template-columns:minmax(0,1fr)}}
 #inova-blocos .inova-comercial .com-acoes-crm {display:grid;grid-template-columns:repeat(6,minmax(0,120px));grid-auto-rows:1fr;align-items:stretch;gap:6px;margin-bottom:7px}
 #inova-blocos .inova-comercial .com-acoes-crm button.inova-controle {display:grid;place-items:center;width:100%;min-width:0;min-height:32px;font-size:11px!important;padding:3px 6px!important;white-space:normal;text-align:center;line-height:1.2!important;overflow-wrap:anywhere}
 #inova-blocos .inova-comercial .com-acoes-crm [data-com-filtro] {grid-column:1/-1;max-width:240px}
@@ -97,24 +123,85 @@ function exportar(rows,tipo) {
  setTimeout(()=>URL.revokeObjectURL(uri),1000);
 }
 
-export async function mountComercial(panel,client,current,teste) {
+export async function mountComercial(panel,client,current,teste,fixarMenu=false) {
  const empty=panel.querySelector('.inova-vazio');
  const host=document.createElement('div');
  host.className='inova-area inova-comercial';
- host.innerHTML=`<style>${estilos}</style><nav aria-label="Áreas do Comercial">
+ host.innerHTML=`<style>${estilos}</style><nav id="inova-submenu-comercial" popover="manual" aria-label="Áreas do Comercial">
  <input type="search" data-com-menu-busca aria-label="Buscar" placeholder="Buscar">
- <details open><summary>Vendas</summary>${['crm','propostas','pedidos','pdv'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
+ <details><summary>Vendas</summary>${['crm','propostas','pedidos','pdv'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
  <details><summary>Pós-venda</summary>${['expedicao','devolucoes'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
- <details open><summary>Equipe e ferramentas</summary>${['vendedores','plantas','automacoes'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
- </nav><section><div data-com-controles></div><div data-com-resultado aria-live="polite"></div><div data-com-detalhe></div></section>`;
+ <details><summary>Equipe e ferramentas</summary>${['vendedores','plantas','automacoes'].map(k=>botao(nomes[k],`data-tela="${k}"`)).join('')}</details>
+ </nav><section><div data-com-controles></div><div data-com-resultado aria-live="polite"></div><div data-com-detalhe></div></section>
+ <div id="inova-opcoes-registro" class="com-menu-registro" popover="auto" aria-label="Ações do lead"></div>`;
  empty.hidden=true;empty.after(host);
  const controles=host.querySelector('[data-com-controles]');
  const resultado=host.querySelector('[data-com-resultado]');
  const detalhe=host.querySelector('[data-com-detalhe]');
+ const menuRegistro=host.querySelector('.com-menu-registro');
+ const menu=host.querySelector('nav');
+ const gatilho=panel.querySelector('.inova-menu [data-inova-area="comercial"]');
+ botoesMenu.get(gatilho)?.abort();
+ const eventos=new AbortController();
+ botoesMenu.set(gatilho,eventos);
+ gatilho.setAttribute('aria-controls',menu.id);
+ gatilho.setAttribute('aria-expanded','false');
+ const grupos=[...menu.querySelectorAll('details')];
+ const gruposFixados=new Set();
+ let menuFixo=fixarMenu, recolher;
+ const menuBusca=menu.querySelector('input');
+ function posicionar(el, x, y) {
+  el.style.left=Math.max(8,Math.min(x,window.innerWidth-el.offsetWidth-8))+'px';
+  el.style.top=Math.max(8,Math.min(y,window.innerHeight-el.offsetHeight-8))+'px';
+ }
+ function abrirMenu() {
+  clearTimeout(recolher);
+  if(!current() || !menu.isConnected)return;
+  if(!menu.matches(':popover-open'))menu.showPopover();
+  const rect=gatilho.getBoundingClientRect();
+  posicionar(menu,rect.right,rect.top);
+  gatilho.setAttribute('aria-expanded','true');
+ }
+ function fecharMenu() {
+  if(!current())return;
+  menu.hidePopover();
+  gatilho.setAttribute('aria-expanded','false');
+  for(const grupo of grupos)grupo.open=gruposFixados.has(grupo) || !!menuBusca.value;
+ }
+ const programarFechamento=()=>{clearTimeout(recolher);if(!menuFixo)recolher=setTimeout(fecharMenu,120);};
+ gatilho.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')abrirMenu();},{signal:eventos.signal});
+ gatilho.addEventListener('pointerleave',programarFechamento,{signal:eventos.signal});
+ gatilho.addEventListener('click',e=>{
+  if(!current())return;
+  e.stopPropagation();
+  menuFixo=!menuFixo;
+  if(menuFixo){abrirMenu();if(e.detail===0)menuBusca.focus();}
+  else fecharMenu();
+ },{signal:eventos.signal});
+ menu.addEventListener('pointerenter',()=>clearTimeout(recolher));
+ menu.addEventListener('pointerleave',programarFechamento);
+ menu.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){menuFixo=false;fecharMenu();gatilho.focus();}
+ });
+ for(const grupo of grupos){
+  grupo.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){grupo.open=true;abrirMenu();}});
+  grupo.addEventListener('pointerleave',()=>{grupo.open=gruposFixados.has(grupo) || !!menuBusca.value;});
+  grupo.querySelector('summary').addEventListener('click',e=>{
+   e.preventDefault();
+   if(gruposFixados.has(grupo)){gruposFixados.delete(grupo);grupo.open=false;}
+   else {gruposFixados.add(grupo);grupo.open=true;}
+   abrirMenu();
+  });
+ }
+ if(menuFixo || gatilho.matches(':hover'))abrirMenu();
  let tela='crm',fila='',busca='',vendedor='',inicio='',fim='',quadro=false,estagio='';
  let rows=[], carregando=true, falha=false, salvarEmCurso=false;
+ let gatilhoRegistro;
+ menuRegistro.addEventListener('toggle',()=>{
+  if(!menuRegistro.matches(':popover-open'))gatilhoRegistro?.setAttribute('aria-expanded','false');
+ });
  const colunasOcultas=new Set();
- const crmFilas=[['','Todas',()=>true],['pendentes','Com ações pendentes',d=>Number(d.pendencias)>0],['encerradas','Encerradas',d=>['Ganho','Perdido'].includes(d.status)],['estrela','Com estrela',d=>d.estrela],['arquivadas','Arquivadas',d=>d.arquivada]];
+ const crmFilas=[['','Todas',()=>true],['pendentes','Com ações pendentes',d=>Number(d.pendencias)>0 && d.status!=='Cancelado'],['encerradas','Encerradas',d=>['Ganho','Perdido','Cancelado'].includes(d.status)],['estrela','Com estrela',d=>d.estrela],['arquivadas','Arquivadas',d=>d.arquivada]];
  const pedidoFilas=[['','Todos',()=>true],['orcamento','Em aberto'],['aprovado','Aprovados'],['faturado','Faturados'],['cancelado','Cancelados']];
  const registrosDaTela=()=>rows.filter(r=>r.tipo===tela);
  const daTela=()=>registrosDaTela().filter(r=>tela!=='crm' || fila==='arquivadas' || !r.dados.arquivada);
@@ -148,7 +235,7 @@ export async function mountComercial(panel,client,current,teste) {
    return;
   }
   const crm=tela==='crm', pedidos=tela==='pedidos';
-  const labels=crm?'Incluir lead':pedidos?'Incluir pedido':'Novo registro';
+  const labels=crm?'Criar lead':pedidos?'Incluir pedido':'Novo registro';
   const vendedores=[...new Set(daTela().map(r=>r.dados.vendedor).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   controles.innerHTML=`<div class="com-titulo"><h2>${nomes[tela]}</h2><div class="com-barra">${botao('Exportar CSV','data-acao="exportar"')}${botao(labels,'data-acao="incluir"')}</div></div>
   <div class="com-cards" data-com-cards></div><div class="com-abas${pedidos?' com-abas-pedidos':crm?' com-abas-crm':''}" data-com-abas></div>
@@ -173,11 +260,20 @@ export async function mountComercial(panel,client,current,teste) {
   const cod=r=>esc(r.codigo);
   const data=r=>esc(dataBR(r.dados.data));
   const total=r=>r.dados.valor || r.dados.data || tela!=='crm'?moeda.format(valor(r)):'Sem proposta ativa';
-  if(tela==='crm')return [['Cliente / responsável',cliente],['Lead',r=>cod(r)+'<small>'+esc(r.dados.titulo)+'</small>'],['Estágio',r=>badge(r.dados.estagio)],['Data da proposta',data],['Valor da proposta',total]];
+  if(tela==='crm')return camposCrm.map(([nome,key,tipo])=>[nome,r=>{
+   const valor=valorCampo(r,nome,key);
+   if(tipo==='money')return total(r);
+   if(tipo==='date')return dataBR(valor);
+   if(tipo==='datetime-local' && /^\d{4}-\d{2}-\d{2}[ T]/.test(valor)) {
+    return dataBR(valor)+' '+String(valor).slice(11,16);
+   }
+   return key==='estagio' || key==='status' ? badge(valor || '—') : esc(valor === '' ? '—' : valor);
+  }]);
   if(tela==='pedidos')return [['Número',cod],['Emissão',data],['Cliente',cliente],['Entrega',r=>dataBR(r.dados.entrega)+(r.dados.entrega && r.dados.entrega<hoje() && ['orcamento','aprovado'].includes(r.dados.status)?'<small>Entrega atrasada</small>':'')],['Operação',r=>badge(statusNome(r.dados.status))],['Relação',r=>esc(r.dados.nota || 'Sem nota fiscal')],['Total',total]];
   return [['Número',cod],['Cliente',cliente],['Data',data],['Situação',r=>badge(statusNome(r.dados.status))],...(tela==='propostas'?[['Pedido gerado',r=>esc(r.dados.origem?.['Pedido gerado'] || '—')],['Valor',total]]:[['Pedido',r=>esc(r.dados.pedido)]] )];
  }
  function atualizarLista() {
+  if(menuRegistro.matches(':popover-open'))menuRegistro.hidePopover();
   const visiveis=filtrar();
   const base=registrosDaTela().filter(r=>tela!=='crm' || !r.dados.arquivada);
   const crm=tela==='crm',pedidos=tela==='pedidos';
@@ -193,13 +289,15 @@ export async function mountComercial(panel,client,current,teste) {
    }).join('')+card('No conjunto filtrado',moeda.format(soma(visiveis)),visiveis.length+' pedidos'):'';
   if(carregando || falha){resultado.textContent=carregando?'Carregando registros…':'Não foi possível carregar os registros.';return;}
   if(!visiveis.length){resultado.textContent='Nenhum registro nesta seleção.';return;}
-  const abrir=r=>botao(crm && quadro?esc(r.codigo+' · '+r.dados.cliente):'Abrir',`data-registro="${esc(r.codigo)}"`);
+  const abrir=r=>crm && !quadro
+   ?botao('…',`data-opcoes="${esc(r.codigo)}" aria-label="Opções de ${esc(r.codigo)}" aria-controls="${menuRegistro.id}" aria-expanded="false"`)
+   :botao(crm?esc(r.codigo+' · '+r.dados.cliente):'Abrir',`data-registro="${esc(r.codigo)}"`);
   if(crm && quadro){
    resultado.innerHTML='<div class="com-quadro">'+etapas.map(e=>`<section><strong>${e}</strong>${visiveis.filter(r=>r.dados.estagio===e).map(abrir).join('')}</section>`).join('')+'</div>';
    return;
   }
   const cols=colunas().filter(([nome])=>!colunasOcultas.has(tela+nome));
-  resultado.innerHTML=`<div class="com-tabela${crm?' com-tabela-crm':''}"><table><thead><tr>${cols.map(([n])=>`<th scope="col">${n}</th>`).join('')}<th scope="col">Ações</th></tr></thead>
+  resultado.innerHTML=`<div class="com-tabela${crm?' com-tabela-crm':''}" tabindex="0" aria-label="Lista de ${esc(nomes[tela])}"><table><thead><tr>${cols.map(([n])=>`<th scope="col">${n}</th>`).join('')}<th scope="col">Ações</th></tr></thead>
   <tbody>${visiveis.map(r=>'<tr>'+cols.map(([,f])=>`<td>${f(r)}</td>`).join('')+`<td>${abrir(r)}</td></tr>`).join('')}</tbody></table></div>`;
  }
  function editar(row) {
@@ -209,24 +307,47 @@ export async function mountComercial(panel,client,current,teste) {
   const select=(key,nome,opts)=>`<label>${nome}<select name="${key}">${opts.map(k=>opcao(k,statusNome(k),d[key])).join('')}</select></label>`;
   const opcoes=crm?['Aberto','Ganho','Perdido']:pedidos?pedidoFilas.slice(1).map(([k])=>k):pos?['pendente','concluido']:['rascunho','enviada','aguardando_cliente','aprovada','recusada','convertida'];
   if(d.status && !opcoes.includes(d.status))opcoes.push(d.status);
-  detalhe.innerHTML=`<section class="com-detalhe"><div class="com-titulo"><h2>${esc(row?.codigo || 'Novo registro')}</h2>${botao('Fechar','data-acao="fechar"')}</div>
-   ${d.origem?`<details><summary>Dados do arquivo importado</summary><dl>${Object.entries(d.origem).filter(([,v])=>v!==null && v!=='').map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>`:''}
+  const extraCrm=()=>camposAdicionais.map(([nome,key,tipo])=>{
+   let valor=String(valorCampo(row,nome,key) ?? '');
+   if(tipo==='datetime-local')valor=/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(valor)?valor.replace(' ','T').slice(0,19):'';
+   if(valor==='—')valor='';
+   return tipo==='textarea'
+    ?`<label class="com-observacao">${nome}<textarea rows="3" name="${key}">${esc(valor)}</textarea></label>`
+    :`<label>${nome}<input name="${key}" type="${tipo}" ${tipo==='datetime-local'?'step="1"':''} value="${esc(valor)}"></label>`;
+  }).join('');
+  detalhe.innerHTML=`<${crm?'dialog class="com-detalhe com-ficha-crm" aria-labelledby="inova-titulo-ficha"':'section class="com-detalhe"'}><div class="com-titulo"><h2 id="inova-titulo-ficha">${esc(row?.codigo || (crm?'Criar lead':'Novo registro'))}</h2>${botao('Fechar','data-acao="fechar"')}</div>
+   ${!crm && d.origem?`<details><summary>Dados do arquivo importado</summary><dl>${Object.entries(d.origem).filter(([,v])=>v!==null && v!=='').map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>`:''}
    <form class="com-form">${input('cliente','Cliente','text','required')}${input('vendedor','Responsável')}
-   ${crm?input('titulo','Lead','text','required')+input('cidade','Cidade / UF')+select('estagio','Estágio',etapas):''}
+   ${crm?`<label>Nº da lead<input readonly value="${esc(valorCampo(row,'Nº da lead','codigo') ?? 'Automático')}"></label>`+input('titulo','Lead','text','required')+input('cidade','Cidade / UF')+select('estagio','Estágio',etapas):''}
    ${select('status','Situação',opcoes)}${input('data',crm?'Data da proposta':'Data','date')}
-   ${pos?input('pedido','Número do pedido','text','required'):input('valor','Valor','number','min="0" step="0.01"')}
+   ${pos?input('pedido','Número do pedido','text','required'):input('valor',crm?'Valor da proposta':'Valor','number','min="0" step="0.01"')}
    ${pedidos?input('entrega','Entrega','date')+input('nota','Nota fiscal'):''}
-   ${crm?select('contato','Contato',['Contato em dia','Contato pendente','Lead encerrada'])+input('pendencias','Pendências','number','min="0" step="1"')+`<label><span>Com estrela</span><input type="checkbox" name="estrela" ${d.estrela?'checked':''}></label><label><span>Arquivada</span><input type="checkbox" name="arquivada" ${d.arquivada?'checked':''}></label>`:''}
-   <button type="submit" class="inova-controle">Salvar</button><span role="status"></span></form></section>`;
-  detalhe.scrollIntoView({block:'nearest'});
+   ${crm?select('contato','Situação do contato',[...new Set(['Contato em dia','Contato pendente','Lead encerrada',d.contato].filter(Boolean))])+input('pendencias','Pendências','number','min="0" step="1"')+extraCrm()+`<label><span>Com estrela</span><input type="checkbox" name="estrela" ${d.estrela?'checked':''}></label><label><span>Arquivada</span><input type="checkbox" name="arquivada" ${d.arquivada?'checked':''}></label>`:''}
+   <div class="com-ficha-acoes"><button type="submit" class="inova-controle">Salvar</button>
+   ${crm?botao('Observação','data-acao="observacao"'):''}
+   ${crm && row && d.status!=='Cancelado'?'<button type="submit" class="inova-controle" value="cancelar" formnovalidate>Cancelar lead</button>':''}
+   <span role="status"></span></div></form></${crm?'dialog':'section'}>`;
+  if(crm)detalhe.querySelector('dialog').showModal();
+  else detalhe.scrollIntoView({block:'nearest'});
   detalhe.querySelector('form').addEventListener('submit',async e=>{
    e.preventDefault();
    if(salvarEmCurso)return;
    const form=e.currentTarget, status=form.querySelector('[role=status]'), submit=form.querySelector('button');
+   const cancelar=crm && row && e.submitter?.value==='cancelar';
+   if(cancelar && !confirm('Cancelar este lead e manter o histórico?'))return;
    const campos=Object.fromEntries(new FormData(form));
-   const dados={...d,...campos,cliente:campos.cliente.trim(),valor:Number(campos.valor)||0};
-   if(!dados.cliente || (crm && !campos.titulo.trim())){status.textContent='Preencha os campos obrigatórios.';return;}
-   if(crm){dados.pendencias=Number(campos.pendencias)||0;dados.estrela=!!campos.estrela;dados.arquivada=!!campos.arquivada;}
+   const dados=cancelar?{...d,status:'Cancelado',contato:'Lead encerrada'}:{...d,...campos,cliente:campos.cliente.trim(),valor:Number(campos.valor)||0};
+   if(!cancelar && (!dados.cliente || (crm && !campos.titulo.trim()))){status.textContent='Preencha os campos obrigatórios.';return;}
+   if(crm && !cancelar){
+    dados.pendencias=Number(campos.pendencias)||0;dados.estrela=!!campos.estrela;dados.arquivada=!!campos.arquivada;
+    const comentarioAnterior=String(valorCampo(row,'Último comentário','comentario') || '');
+    if(dados.comentario.trim() && dados.comentario.trim()!==comentarioAnterior.trim()){
+     if(!dados.autor_comentario || dados.autor_comentario===form.elements.autor_comentario.defaultValue)
+      dados.autor_comentario=window.itopAuthorizedProfile?.nome || dados.autor_comentario;
+     if(!dados.data_comentario || dados.data_comentario===form.elements.data_comentario.defaultValue)
+      dados.data_comentario=new Date().toLocaleString('sv-SE',{timeZone:'America/Sao_Paulo'}).replace(' ','T');
+    }
+   }
    if(pos && !rows.some(r=>r.tipo==='pedidos' && r.codigo===campos.pedido.trim().toUpperCase())){
     status.textContent='Informe o número de um pedido existente.';return;
    }
@@ -247,19 +368,60 @@ export async function mountComercial(panel,client,current,teste) {
     }
     if(row)row.dados=dados;else rows=[{tipo,codigo,dados},...rows];
     if(teste)teste.comercial=rows;
-    if(current() && tela===tipo){desenhar();detalhe.textContent='Registro '+codigo+' salvo'+(teste?' no modo Teste.':'.');}
+    if(current() && tela===tipo){desenhar();detalhe.textContent='Registro '+codigo+(cancelar?' cancelado':' salvo')+(teste?' no modo Teste.':'.');}
    } catch {status.textContent='Não foi possível salvar. Tente novamente.';}
    finally {salvarEmCurso=false;submit.disabled=false;}
   });
  }
+ async function alternarMarcacao(row,key) {
+  if(salvarEmCurso || !row)return;
+  salvarEmCurso=true;
+  const dados={...row.dados,[key]:!row.dados[key]};
+  try {
+   if(!teste){
+    const {error}=await client.from(tabela).update({dados}).eq('tipo','crm').eq('codigo',row.codigo).select('codigo').single();
+    if(error)throw Error();
+   }
+   row.dados=dados;
+   if(current() && tela==='crm')atualizarLista();
+  } catch {
+   if(current() && tela==='crm')detalhe.textContent='Não foi possível atualizar o lead.';
+  } finally {salvarEmCurso=false;}
+ }
  host.addEventListener('click',e=>{
   const b=e.target.closest('button');
   if(!b)return;
-  const {tela:destino,fila:filtro,modo,registro,acao}=b.dataset;
+  const {tela:destino,fila:filtro,modo,registro,acao,opcoes,marcar}=b.dataset;
   if(destino){tela=destino;fila=busca=vendedor=inicio=fim=estagio='';quadro=false;desenhar();}
   if(filtro!==undefined){fila=fila===filtro?'':filtro;b.setAttribute('aria-pressed',String(fila===filtro));detalhe.replaceChildren();atualizarLista();}
   if(modo){quadro=modo==='quadro';desenhar();}
-  if(registro)editar(rows.find(r=>r.tipo===tela && r.codigo===registro));
+  if(opcoes){
+   const row=rows.find(r=>r.tipo==='crm' && r.codigo===opcoes);
+   if(!row)return;
+   if(menuRegistro.matches(':popover-open'))menuRegistro.hidePopover();
+   gatilhoRegistro?.setAttribute('aria-expanded','false');
+   gatilhoRegistro=b;
+   menuRegistro.innerHTML=botao(row.dados.estrela?'Remover estrela':'Adicionar estrela','data-marcar="estrela"')+
+    botao(row.dados.arquivada?'Desarquivar':'Arquivar','data-marcar="arquivada"')+
+    botao('Abrir detalhes',`data-registro="${esc(row.codigo)}"`);
+   menuRegistro.showPopover();
+   const rect=b.getBoundingClientRect();
+   posicionar(menuRegistro,rect.right-menuRegistro.offsetWidth,rect.bottom);
+   b.setAttribute('aria-expanded','true');
+   menuRegistro.querySelector('button').focus();
+  }
+  if(marcar){
+   const row=rows.find(r=>r.tipo==='crm' && r.codigo===gatilhoRegistro?.dataset.opcoes);
+   menuRegistro.hidePopover();
+   gatilhoRegistro?.focus();
+   void alternarMarcacao(row,marcar);
+  }
+  if(registro){
+   if(menuRegistro.matches(':popover-open')){menuRegistro.hidePopover();gatilhoRegistro?.focus();}
+   const row=rows.find(r=>r.tipo===tela && r.codigo===registro);
+   if(row)editar(row);
+  }
+  if(acao==='observacao')detalhe.querySelector('[name=comentario]')?.focus();
   if(acao==='fechar')detalhe.replaceChildren();
   if(acao==='incluir' && !carregando && !falha)editar();
   if(acao==='exportar' && !carregando && !falha)exportar(filtrar(),tela);
@@ -274,11 +436,11 @@ export async function mountComercial(panel,client,current,teste) {
  host.addEventListener('input',e=>{
   if(e.target.matches('[data-com-menu-busca]')){
    const termo=normalizar(e.target.value.trim());
-   for(const grupo of host.querySelectorAll('nav details')){
+   for(const grupo of grupos){
     const botoes=[...grupo.querySelectorAll('button')];
     for(const b of botoes)b.hidden=!normalizar(b.textContent).includes(termo);
     grupo.hidden=botoes.every(b=>b.hidden);
-    if(termo && !grupo.hidden)grupo.open=true;
+    grupo.open=!grupo.hidden && (!!termo || gruposFixados.has(grupo));
    }
    return;
   }

@@ -246,7 +246,7 @@
   testeBotao.setAttribute('aria-pressed','false');
   testeBotao.textContent = 'Teste';
  }
- function showInovaArea(id, rascunho) {
+ function showInovaArea(id, rascunho, fixarMenu = false) {
   const anterior=capturarCotacao();
   if(anterior?.preenchido)rascunhosCotacao.set(modoFormulario,anterior);
   else if(anterior && rascunhosCotacao.get(modoFormulario)?.form===anterior.form)rascunhosCotacao.delete(modoFormulario);
@@ -265,9 +265,9 @@
   if (id === 'comercial') {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
-   import('./inova-fachada/comercial-testes.js?v=20261201-crm-compacto')
+   import('./inova-fachada/comercial-testes.js?v=20261201-ficha-crm')
     .then(({mountComercial}) => {
-     if (current()) return mountComercial(inovaPanel, window.itopAuthClient, current, simulacao);
+     if (current()) return mountComercial(inovaPanel, window.itopAuthClient, current, simulacao, fixarMenu);
     })
     .catch(() => { if (current()) empty.textContent = 'Não foi possível abrir o Comercial.'; });
   }
@@ -315,7 +315,10 @@
     testeBotao.textContent = 'Teste ativo';
    }
    showInovaArea(areaAtual, rascunho);
-  } else if (control?.dataset.inovaArea) showInovaArea(control.dataset.inovaArea);
+  } else if (control?.dataset.inovaArea) {
+   const fixarMenu = control.dataset.inovaArea === 'comercial' && !!control.closest('.inova-menu');
+   showInovaArea(control.dataset.inovaArea, undefined, fixarMenu);
+  }
  });
  inovaTab.addEventListener('click', () => {
   if (!inovaTab.hidden) {
