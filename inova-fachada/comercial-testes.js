@@ -76,7 +76,8 @@ const estilos = `
 #inova-blocos .inova-comercial table {margin:0;width:100%;min-width:580px;border-collapse:collapse}
 #inova-blocos .inova-comercial :is(td,th) {padding:5px 7px;font-size:12px;line-height:1.25;text-align:left;border-bottom:1px solid #d8ebec;white-space:normal;vertical-align:middle}
 #inova-blocos .inova-comercial :is(td,th):last-child {white-space:nowrap}
-#inova-blocos .inova-comercial .com-tabela-crm table {width:max-content;min-width:100%}
+#inova-blocos .inova-comercial :is(.com-tabela-crm,.com-tabela-propostas) table {width:max-content;min-width:100%}
+#inova-blocos .inova-comercial .com-tabela-propostas :is(td,th) {white-space:nowrap}
 #inova-blocos .inova-comercial .com-tabela-crm td {max-width:260px;overflow-wrap:anywhere}
 #inova-blocos .inova-comercial .com-tabela-crm th {white-space:nowrap}
 #inova-blocos .inova-comercial .com-tabela-crm :is(td,th):last-child {position:sticky;right:0;background:#f2fafa;text-align:center}
@@ -270,7 +271,13 @@ export async function mountComercial(panel,client,current,teste,fixarMenu=false)
    return key==='estagio' || key==='status' ? badge(valor || '—') : esc(valor === '' ? '—' : valor);
   }]);
   if(tela==='pedidos')return [['Número',cod],['Emissão',data],['Cliente',cliente],['Entrega',r=>dataBR(r.dados.entrega)+(r.dados.entrega && r.dados.entrega<hoje() && ['orcamento','aprovado'].includes(r.dados.status)?'<small>Entrega atrasada</small>':'')],['Operação',r=>badge(statusNome(r.dados.status))],['Relação',r=>esc(r.dados.nota || 'Sem nota fiscal')],['Total',total]];
-  return [['Número',cod],['Cliente',cliente],['Data',data],['Situação',r=>badge(statusNome(r.dados.status))],...(tela==='propostas'?[['Pedido gerado',r=>esc(r.dados.origem?.['Pedido gerado'] || '—')],['Valor',total]]:[['Pedido',r=>esc(r.dados.pedido)]] )];
+  if(tela==='propostas'){
+   const campoOrigem=nome=>r=>esc(r.dados.origem?.[nome] || '—');
+   return [['Número',cod],['Versão',campoOrigem('Versão')],['Emissão',data],['Validade',campoOrigem('Validade')],
+    ['Código do cliente',campoOrigem('Código do cliente')],['Cliente',r=>esc(r.dados.cliente)],['Vendedor',r=>esc(r.dados.vendedor || '—')],
+    ['Situação',r=>badge(statusNome(r.dados.status))],['Pedido gerado',campoOrigem('Pedido gerado')],['Valor',total]];
+  }
+  return [['Número',cod],['Cliente',cliente],['Data',data],['Situação',r=>badge(statusNome(r.dados.status))],['Pedido',r=>esc(r.dados.pedido)]];
  }
  function atualizarLista() {
   if(menuRegistro.matches(':popover-open'))menuRegistro.hidePopover();
@@ -297,7 +304,7 @@ export async function mountComercial(panel,client,current,teste,fixarMenu=false)
    return;
   }
   const cols=colunas().filter(([nome])=>!colunasOcultas.has(tela+nome));
-  resultado.innerHTML=`<div class="com-tabela${crm?' com-tabela-crm':''}" tabindex="0" aria-label="Lista de ${esc(nomes[tela])}"><table><thead><tr>${cols.map(([n])=>`<th scope="col">${n}</th>`).join('')}<th scope="col">Ações</th></tr></thead>
+  resultado.innerHTML=`<div class="com-tabela${crm?' com-tabela-crm':tela==='propostas'?' com-tabela-propostas':''}" tabindex="0" aria-label="Lista de ${esc(nomes[tela])}"><table><thead><tr>${cols.map(([n])=>`<th scope="col">${n}</th>`).join('')}<th scope="col">Ações</th></tr></thead>
   <tbody>${visiveis.map(r=>'<tr>'+cols.map(([,f])=>`<td>${f(r)}</td>`).join('')+`<td>${abrir(r)}</td></tr>`).join('')}</tbody></table></div>`;
  }
  function editar(row) {

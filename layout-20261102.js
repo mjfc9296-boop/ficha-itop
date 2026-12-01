@@ -265,7 +265,7 @@
   if (id === 'comercial') {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
-   import('./inova-fachada/comercial-testes.js?v=20261201-ficha-crm')
+   import('./inova-fachada/comercial-testes.js?v=20261201-propostas-csv')
     .then(({mountComercial}) => {
      if (current()) return mountComercial(inovaPanel, window.itopAuthClient, current, simulacao, fixarMenu);
     })
