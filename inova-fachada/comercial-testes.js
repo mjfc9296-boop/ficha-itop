@@ -36,14 +36,15 @@ const estilos = `
  border-radius:5px;background:var(--inova-fundo-botao,#064d42);color:#fff;
  cursor:pointer;font-size:10px;line-height:11px;text-transform:uppercase;
 }
+#inova-blocos .inova-comercial nav > details > summary:active {background:var(--inova-fundo-selecionado);}
 #inova-blocos .inova-comercial nav > details > summary:focus-visible {outline:2px solid #6d3ae0;outline-offset:2px}
 #inova-blocos .inova-comercial nav > details + details {margin-top:4px}
 #inova-blocos.active:not([hidden]) .inova-area.inova-comercial nav button.inova-controle {
  min-height:28px;padding:4px 8px!important;background:transparent!important;
  border-color:transparent!important;box-shadow:none!important;color:#24484d!important;-webkit-text-fill-color:#24484d!important;
 }
-#inova-blocos.active:not([hidden]) .inova-area.inova-comercial nav button.inova-controle[aria-pressed="true"] {
- color:#6d3ae0!important;-webkit-text-fill-color:#6d3ae0!important;
+#inova-blocos.active:not([hidden]) .inova-area.inova-comercial nav button.inova-controle:is([aria-pressed="true"],:active) {
+ background:var(--inova-fundo-selecionado)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
 }
 #inova-blocos .inova-comercial nav input {min-height:30px;font-size:12px!important;text-align:left!important;margin-bottom:4px}
 @media(max-width:700px){#inova-blocos .inova-comercial .com-filtros-principais {grid-template-columns:repeat(2,minmax(0,1fr))}}

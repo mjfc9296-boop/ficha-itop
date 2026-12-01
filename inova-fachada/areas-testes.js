@@ -483,7 +483,6 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
       botao.textContent='COT'+(i+1);
       const destacarCotacao = (controle, selecionada) => {
        controle.setAttribute('aria-expanded', String(selecionada));
-       controle.style.setProperty('background', selecionada ? '#6d3ae0' : 'var(--inova-fundo-botao)', 'important');
        controle.style.setProperty('color', '#fff', 'important');
        controle.style.setProperty('-webkit-text-fill-color', '#fff', 'important');
       };
