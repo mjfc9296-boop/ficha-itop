@@ -9,11 +9,18 @@ export async function montarLaudos(destino, client) {
    .inova-laudos form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:14px 0; }
    .inova-laudos form label { display:grid; gap:5px; min-width:0; max-width:100%; }
    .inova-laudos form input { max-width:100%; }
-   .inova-laudos-lista { display:grid; gap:16px; max-width:680px; }
-   .inova-laudos-lista a { display:grid; gap:8px; padding:12px; color:inherit; overflow-wrap:anywhere;
+   .inova-laudos-lista { display:grid; gap:10px; }
+   .inova-laudos-lista a { display:grid; grid-template-columns:minmax(0, 280px) minmax(0, 1fr);
+    align-items:center; gap:16px; padding:8px; color:inherit; text-decoration:none; overflow-wrap:anywhere;
     background:white; border:1px solid #dce5e1; border-radius:10px; }
-   .inova-laudos-lista img { width:100%; height:clamp(140px, 33vw, 290px); object-fit:contain;
-    background:#f5f6f8; border-radius:6px; }
+   .inova-laudos-lista img { display:block; width:100%; max-height:145px; aspect-ratio:1744 / 902;
+    object-fit:contain; background:#f5f6f8; border-radius:6px; }
+   .inova-laudos-info { display:grid; justify-items:start; gap:8px; grid-column:2; }
+   .inova-laudos-acao { display:inline-block; padding:5px 12px; border-radius:6px; background:#161616;
+    color:white; font-size:.85em; }
+   @media (max-width:600px) {
+    .inova-laudos-lista a { grid-template-columns:minmax(0, 44%) minmax(0, 1fr); gap:8px; }
+   }
   </style>
   <section class="inova-laudos">
    <h2>Testes de laboratório</h2>
@@ -62,7 +69,13 @@ export async function montarLaudos(destino, client) {
       link.append(imagem);
      }
      const rotulo = document.createElement('span');
-     rotulo.textContent = titulo + ' · Abrir PDF';
+     rotulo.className = 'inova-laudos-info';
+     const nomeLaudo = document.createElement('strong');
+     nomeLaudo.textContent = titulo;
+     const acao = document.createElement('span');
+     acao.className = 'inova-laudos-acao';
+     acao.textContent = 'Visualizar PDF';
+     rotulo.append(nomeLaudo, acao);
      link.append(rotulo);
      itens.append(link);
     }

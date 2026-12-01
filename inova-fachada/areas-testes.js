@@ -746,7 +746,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    const nome=pagina.textContent.trim();
    if(nome==='Testes'){
     destino.textContent='Carregando laudos…';
-    import('./laudos-laboratorio.js?v=1').then(({montarLaudos})=>{
+    import('./laudos-laboratorio.js?v=2').then(({montarLaudos})=>{
      if(isCurrent() && destino.isConnected) return montarLaudos(destino,client);
     }).catch(()=>{destino.textContent='Não foi possível abrir os laudos.';});
     return;
