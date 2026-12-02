@@ -8,12 +8,10 @@ const formatarCnpj = valor => (valor || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4
 const botao = (texto, attrs='')=>'<button class="inova-controle" type="button" '+attrs+'>'+texto+'</button>';
 const ehMaterial = descricao => /^(?:blocos?|espa[cç]ador(?:es)?)\b/i.test(descricao.trim());
 const imagens = Object.keys(extensoes).filter(tipo=>tipo.startsWith('image/')).join(',');
-const itensRemessa = [
- ['01','Blocos 10'],['02','Blocos 13'],['03','Blocos 15'],['04','Blocos 20'],
- ['05','Espaçadores 10'],['06','Espaçadores 13'],['07','Espaçadores 15'],['08','Espaçadores 20']
-];
 const unidades = new Intl.NumberFormat('pt-BR');
-const novaRemessa = () => ({tipo:'parcial',quantidades:{}});
+const nomesRemessa = ['Primeira remessa','Segunda remessa','Terceira remessa'];
+const nomeRemessa = i => nomesRemessa[i] || (i+1)+'ª remessa';
+const novaRemessa = () => ({tipo:'parcial',data_entrega:'',quantidades:{}});
 const estilos = `
 #inova-blocos .inova-entrega {font-size:13px;display:grid;gap:12px}
 #inova-blocos .inova-entrega h2 {margin:0}
@@ -34,10 +32,11 @@ const estilos = `
 #inova-blocos .inova-entrega .entrega-tabela {overflow:auto}
 #inova-blocos .inova-entrega .entrega-tabela :is(td,th) {padding:5px 7px;font-size:12px;white-space:nowrap}
 #inova-blocos .inova-entrega ul {margin:6px 0;padding-left:18px;overflow-wrap:anywhere}
-#inova-blocos .inova-entrega .entrega-remessas table {min-width:940px;width:100%}
-#inova-blocos .inova-entrega .entrega-remessas :is(select,input) {width:100%;min-width:64px;font-size:12px!important}
-#inova-blocos .inova-entrega .entrega-remessas select {min-width:78px}
-#inova-blocos .inova-entrega .entrega-remessas input {text-align:center;min-height:30px}
+#inova-blocos .inova-entrega .entrega-remessas {display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+#inova-blocos .inova-entrega .entrega-cartao {flex:0 1 auto;width:min(230px,100%);box-sizing:border-box}
+#inova-blocos .inova-entrega .entrega-cartao [data-materiais] {width:max-content;max-width:100%;text-align:left}
+#inova-blocos .inova-entrega .entrega-cartao input[type=date] {max-width:160px;min-height:30px;margin-bottom:6px}
+#inova-blocos .inova-entrega .entrega-cartao li {font-size:12px}
 `;
 
 function gerarPdf(dados) {
@@ -68,9 +67,9 @@ function gerarPdf(dados) {
   y+=4;escrever('Entrega fracionada',true);
   escrever('Total do pedido: '+unidades.format(dados.materiais.reduce((n,item)=>n+item.quantidade,0))+' un.');
   dados.remessas.forEach((remessa,i)=>{
-   const itens=itensRemessa.filter(([codigo])=>remessa.quantidades[codigo])
-    .map(([codigo,nome])=>nome+': '+unidades.format(remessa.quantidades[codigo]));
-   escrever((i+1)+'ª remessa ('+(remessa.tipo==='total'?'Total':'Parcial')+'): '+itens.join(' | '));
+   const itens=Object.entries(remessa.quantidades).filter(([,q])=>q>0)
+    .map(([codigo,q])=>(dados.materiais.find(item=>item.codigo===codigo)?.descricao || codigo)+': '+unidades.format(q));
+   escrever(nomeRemessa(i)+' · '+dataBR(remessa.data_entrega)+': '+itens.join(' | '));
   });
  }
  doc.save('entrega-'+dados.data_envio+'.pdf');
@@ -117,7 +116,7 @@ export function montarEntrega(painel,client,atual,teste) {
   const id=registro?.id || crypto.randomUUID();
   const d=registro?.dados || {materiais:[],anexos:[]};
   let materiais=d.materiais.slice();
-  const remessas=d.remessas?.length?d.remessas.map(r=>({tipo:r.tipo,quantidades:{...r.quantidades}})):[novaRemessa()];
+  const remessas=d.remessas?.length?d.remessas.map(r=>({...r,legadaSemData:!r.data_entrega,quantidades:{...r.quantidades}})):[novaRemessa()];
   let gravando=false;
   const uploads=new WeakMap();
   const input=(nome,rotulo,atributos='')=>'<label>'+rotulo+'<input name="'+nome+'" value="'+esc(d[nome])+'" '+atributos+'></label>';
@@ -128,94 +127,95 @@ export function montarEntrega(painel,client,atual,teste) {
    input('empresa','Nome da empresa','required maxlength="160"')+input('cnpj','CNPJ','required maxlength="18" inputmode="numeric"')+
    input('endereco','Endereço','required maxlength="500"')+input('fretebras','Fretebras','maxlength="240" placeholder="Código, referência ou link"')+
    input('data_envio','Data de envio','type="date" required')+'</div></fieldset>'+
-   '<fieldset><legend>Materiais de envio</legend>'+botao('Selecionar blocos e espaçadores','data-materiais')+'<ul data-selecionados></ul></fieldset>'+
+   '<div class="entrega-remessas"><fieldset class="entrega-cartao"><legend>Venda total</legend>'+botao('Venda total','data-materiais="venda"')+'<ul data-selecionados></ul></fieldset>'+
+    '<div data-remessas class="entrega-remessas"></div></div>'+
+   '<fieldset><legend>Resumo de venda e entrega</legend><p data-total-pedido></p>'+
+    '<div class="entrega-tabela" tabindex="0" aria-label="Resumo de venda e entrega"><table class="inova-tabela-sc">'+
+    '<thead><tr><th scope="col">Produto</th><th scope="col">Vendido</th><th scope="col">Nas remessas</th><th scope="col">Falta entregar</th></tr></thead>'+
+    '<tbody data-resumo></tbody></table></div><p data-aviso-remessa role="status"></p></fieldset>'+
    '<fieldset><legend>Comprovantes, satisfação e fotos</legend><div class="entrega-grade">'+
    Object.entries(grupos).map(([grupo,rotulo])=>'<label>'+rotulo+'<input type="file" name="'+grupo+'" accept="'+
     (grupo==='fotos'?imagens:'application/pdf,'+imagens)+'" '+(['fotos','outros'].includes(grupo)?'multiple':'')+'></label>').join('')+
    '</div><label>Satisfação do cliente<textarea name="satisfacao" maxlength="1500" rows="3">'+esc(d.satisfacao)+'</textarea></label><ul data-anexos></ul></fieldset>'+
-   '<fieldset><legend>Entrega fracionada</legend><p data-total-pedido></p><div class="entrega-tabela entrega-remessas" tabindex="0" aria-label="Quantidades por remessa">'+
-   '<table class="inova-tabela-sc"><thead><tr><th scope="col">Remessa</th><th scope="col">Tipo</th>'+
-   itensRemessa.map(([,nome])=>'<th scope="col">'+nome+'</th>').join('')+
-   '<th scope="col">Ações</th></tr></thead><tbody data-remessas></tbody></table></div>'+
-   '<p data-aviso-remessa role="status"></p>'+botao('Adicionar remessa','data-nova-remessa')+'</fieldset>'+
    '<div class="entrega-barra"><button class="inova-controle" type="submit">Salvar entrega</button>'+botao('Gerar PDF','data-pdf')+'</div><p role="status"></p></form>'+
    '<dialog aria-label="Materiais de envio"><h2>Materiais de envio</h2><p role="status" data-catalogo-status></p>'+
    '<div class="entrega-opcoes"></div><div class="entrega-barra">'+botao('Cancelar','data-fechar')+botao('Aplicar quantidades','data-aplicar')+'</div></dialog>';
   const form=q('form'), campos=form.elements, mensagem=form.querySelector('[role=status]');
   campos.cnpj.value=formatarCnpj(d.cnpj);
   const dialog=q('dialog'), lista=q('.entrega-opcoes');
-  const mostrarMateriais=()=>{q('[data-selecionados]').innerHTML=materiais.map(i=>'<li>'+esc(i.codigo+' · '+i.descricao+' · '+i.quantidade+' un.')+'</li>').join('');};
   const corpoRemessas=q('[data-remessas]');
-  const recalcularRemessas=()=>{
-   const total=materiais.reduce((n,item)=>n+item.quantidade,0);
-   const saldo=Object.fromEntries(itensRemessa.map(([codigo])=>[codigo,materiais.find(i=>i.codigo===codigo)?.quantidade || 0]));
-   const foraDaGrade=total-Object.values(saldo).reduce((n,v)=>n+v,0);
-   q('[data-total-pedido]').textContent='Total do pedido: '+unidades.format(total)+' un.'+
-    (foraDaGrade?' · Outros materiais: '+unidades.format(foraDaGrade)+' un.':'');
-   for(const celula of corpoRemessas.querySelectorAll('[data-total-item]'))celula.textContent=unidades.format(saldo[celula.dataset.totalItem]);
-   let erro='';
-   [...corpoRemessas.querySelectorAll('[data-remessa]')].forEach((linha,i)=>{
-    const remessa=remessas[i];
-    for(const input of linha.querySelectorAll('input')){
-     const codigo=input.dataset.item;
-     const limite=Math.max(0,saldo[codigo]);
-     input.max=String(limite);
-     input.readOnly=remessa.tipo==='total';
-     if(input.readOnly){
-      remessa.quantidades[codigo]=limite;
-      input.value=String(limite);
-     }
-     const quantidade=remessa.quantidades[codigo] ?? 0;
-     if(input.validity.badInput || !Number.isSafeInteger(quantidade) || quantidade<0 || quantidade>limite)
-      erro='Confira as quantidades da '+(i+1)+'ª remessa. Elas devem ser inteiras e respeitar o saldo do pedido.';
-     saldo[codigo]-=quantidade;
-    }
-   });
-   for(const celula of corpoRemessas.querySelectorAll('[data-saldo]'))celula.textContent=unidades.format(saldo[celula.dataset.saldo]);
-   q('[data-aviso-remessa]').textContent=erro;
-   return erro;
-  };
-  const desenharRemessas=()=>{
-   corpoRemessas.innerHTML='<tr><th scope="row" colspan="2">Total por item</th>'+
-    itensRemessa.map(([codigo])=>'<td data-total-item="'+codigo+'"></td>').join('')+'<td></td></tr>'+
-    remessas.map((r,i)=>'<tr data-remessa><th scope="row">'+(i+1)+'ª remessa</th>'+
-    '<td><select aria-label="Tipo da '+(i+1)+'ª remessa"><option value="total" '+(r.tipo==='total'?'selected':'')+
-    '>Total</option><option value="parcial" '+(r.tipo==='parcial'?'selected':'')+'>Parcial</option></select></td>'+
-    itensRemessa.map(([codigo,nome])=>'<td><input type="number" min="0" step="1" data-item="'+codigo+
-     '" aria-label="'+nome+' da '+(i+1)+'ª remessa" value="'+esc(r.quantidades[codigo] ?? '')+'"></td>').join('')+
-    '<td>'+(remessas.length>1?botao('Remover','data-remover="'+i+'" aria-label="Remover '+(i+1)+'ª remessa"'):'')+'</td></tr>').join('')+
-    '<tr><th scope="row" colspan="2">Saldo a enviar</th>'+itensRemessa.map(([codigo])=>'<td data-saldo="'+codigo+'"></td>').join('')+'<td></td></tr>';
-   recalcularRemessas();
-  };
+  function limiteRemessa(codigo,i){
+   return (materiais.find(m=>m.codigo===codigo)?.quantidade || 0) -
+    remessas.reduce((n,r,j)=>i===j?n:n+Number(r.quantidades[codigo] || 0),0);
+  }
+  function mostrarResumo(){
+   const somas=new Map();
+   for(const item of materiais)somas.set(item.codigo,{...item,enviado:0});
+   for(const r of remessas)for(const [codigo,qtd] of Object.entries(r.quantidades)){
+    if(!qtd)continue;
+    if(!somas.has(codigo))somas.set(codigo,{codigo,descricao:codigo,quantidade:0,enviado:0});
+    somas.get(codigo).enviado+=Number(qtd);
+   }
+   let vendido=0, enviado=0, excedeu=false, falta=0;
+   q('[data-resumo]').innerHTML=[...somas.values()].map(m=>{
+    vendido+=m.quantidade;enviado+=m.enviado;
+    const saldo=m.quantidade-m.enviado;
+    falta+=Math.max(0,saldo);
+    if(saldo<0)excedeu=true;
+    return '<tr><th scope="row">'+esc(m.codigo+' · '+m.descricao)+'</th>'+
+     [unidades.format(m.quantidade),unidades.format(m.enviado),saldo<0?'Excesso: '+unidades.format(-saldo):unidades.format(saldo)]
+      .map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+   }).join('');
+   q('[data-total-pedido]').textContent='Venda total: '+unidades.format(vendido)+' un. · Nas remessas: '+
+    unidades.format(enviado)+' un. · Falta entregar: '+unidades.format(falta)+' un.';
+   const aviso=excedeu?'Há produtos com remessas acima do vendido. Ajuste as quantidades antes de salvar.':'';
+   q('[data-aviso-remessa]').textContent=aviso;
+   return aviso;
+  }
+  function desenharMateriais(){
+   const listar=itens=>itens.map(i=>'<li>'+esc(i.codigo+' · '+i.descricao+' · '+i.quantidade+' un.')+'</li>').join('');
+   q('[data-selecionados]').innerHTML=listar(materiais);
+   corpoRemessas.innerHTML=remessas.map((r,i)=>{
+    const nome=nomeRemessa(i);
+    return '<fieldset class="entrega-cartao"><legend>'+nome+'</legend>'+
+     '<label>Data de entrega<input type="date" data-data-remessa="'+i+'" value="'+esc(r.data_entrega)+'"></label>'+
+     '<div class="entrega-barra">'+botao(nome,'data-materiais="'+i+'"')+
+     (i===remessas.length-1 && remessas.length<3?botao('+','data-nova-remessa aria-label="Adicionar '+nomeRemessa(i+1)+'"'):'')+
+     (i>0?botao('Remover','data-remover="'+i+'" aria-label="Remover '+nome+'"'):'')+'</div>'+
+     '<ul>'+listar(Object.entries(r.quantidades).filter(([,qtd])=>qtd>0).map(([codigo,quantidade])=>
+      ({codigo,quantidade,descricao:materiais.find(m=>m.codigo===codigo)?.descricao || 'Produto fora da venda'})))+'</ul></fieldset>';
+   }).join('');
+   mostrarResumo();
+  }
   corpoRemessas.addEventListener('input',e=>{
-   const linha=e.target.closest('[data-remessa]');
-   if(!linha)return;
-   const remessa=remessas[[...corpoRemessas.querySelectorAll('[data-remessa]')].indexOf(linha)];
-   if(e.target.matches('select'))remessa.tipo=e.target.value;
-   else if(e.target.dataset.item)remessa.quantidades[e.target.dataset.item]=Number(e.target.value);
-   recalcularRemessas();
+   if(e.target.dataset.dataRemessa!==undefined)remessas[Number(e.target.dataset.dataRemessa)].data_entrega=e.target.value;
   });
   corpoRemessas.addEventListener('click',e=>{
-   const botao=e.target.closest('[data-remover]');
-   if(!botao)return;
-   remessas.splice(Number(botao.dataset.remover),1);
-   desenharRemessas();
-   q('[data-nova-remessa]').focus();
+   const controle=e.target.closest('button');
+   if(controle?.hasAttribute('data-nova-remessa') && remessas.length<3){
+    remessas.push(novaRemessa());desenharMateriais();
+    q('[data-data-remessa="'+(remessas.length-1)+'"]').focus();
+   }
+   if(controle?.dataset.remover!==undefined){
+    remessas.splice(Number(controle.dataset.remover),1);desenharMateriais();
+   }
   });
-  q('[data-nova-remessa]').onclick=()=>{
-   remessas.push(novaRemessa());desenharRemessas();
-   corpoRemessas.querySelectorAll('select')[remessas.length-1].focus();
-  };
-  mostrarMateriais();
-  desenharRemessas();
+  desenharMateriais();
   q('[data-fechar]').onclick=()=>dialog.close();
-  q('[data-materiais]').onclick=async()=>{
+  form.addEventListener('click',event=>{
+   const controle=event.target.closest('[data-materiais]');
+   if(controle)void selecionarMateriais(controle.dataset.materiais);
+  });
+  async function selecionarMateriais(alvo){
+   const venda=alvo==='venda',indice=Number(alvo);
+   const selecionados=venda?Object.fromEntries(materiais.map(m=>[m.codigo,m.quantidade])):remessas[indice].quantidades;
+   if(!venda && !materiais.length){mensagem.textContent='Preencha Venda total antes de escolher os materiais da remessa.';return;}
    lista.replaceChildren();q('[data-aplicar]').disabled=true;
    const aviso=q('[data-catalogo-status]');aviso.textContent='Consultando estoque…';
    dialog.showModal();
    try{
     const catalogo=teste?.produtos || [];
-    if(!teste?.produtos){
+    if(venda && !teste?.produtos){
      for(let offset=0;;offset+=200){
       const {data,error}=await client.from('inova_testes_produtos_compra').select('codigo,descricao,fisico,reservado').order('codigo').range(offset,offset+199);
       if(error)throw error;
@@ -224,14 +224,17 @@ export function montarEntrega(painel,client,atual,teste) {
      }
     }
     if(!atual() || !dialog.isConnected || !dialog.open)return;
-    const opcoes=new Map(catalogo.filter(i=>ehMaterial(i.descricao)).map(i=>[i.codigo,i]));
+    const opcoes=new Map((venda?catalogo.filter(i=>ehMaterial(i.descricao)):materiais).map(i=>[i.codigo,i]));
     for(const item of materiais)if(!opcoes.has(item.codigo))opcoes.set(item.codigo,item);
+    if(!venda)for(const codigo of Object.keys(selecionados))if(!opcoes.has(codigo))opcoes.set(codigo,{codigo,descricao:'Produto fora da venda'});
     for(const item of opcoes.values()){
      const label=document.createElement('label');
      const titulo=document.createElement('span');titulo.textContent=item.codigo+' · '+item.descricao+
-      (item.fisico==null?'':' · Disponível: '+new Intl.NumberFormat('pt-BR').format(item.fisico-item.reservado));
+      (venda?(item.fisico==null?'':' · Disponível: '+unidades.format(item.fisico-item.reservado)):
+       ' · Saldo para esta remessa: '+unidades.format(Math.max(0,limiteRemessa(item.codigo,indice))));
      const quantidade=document.createElement('input');quantidade.type='number';quantidade.min='0';quantidade.max='999999999';quantidade.step='1';
-     quantidade.value=materiais.find(i=>i.codigo===item.codigo)?.quantidade ?? '';quantidade.dataset.codigo=item.codigo;
+     if(!venda)quantidade.max=String(Math.max(0,limiteRemessa(item.codigo,indice)));
+     quantidade.value=selecionados[item.codigo] ?? '';quantidade.dataset.codigo=item.codigo;
      quantidade.setAttribute('aria-label','Quantidade de '+item.descricao);
      label.append(titulo,quantidade);lista.append(label);
     }
@@ -240,11 +243,21 @@ export function montarEntrega(painel,client,atual,teste) {
     q('[data-aplicar]').onclick=()=>{
      const quantidades=[...lista.querySelectorAll('input')];
      if(!quantidades.every(i=>i.reportValidity()))return;
-     materiais=quantidades.filter(i=>Number(i.value)>0).map(i=>({codigo:i.dataset.codigo,descricao:opcoes.get(i.dataset.codigo).descricao,quantidade:Number(i.value)}));
-     mostrarMateriais();recalcularRemessas();dialog.close();
+     const escolhidos=quantidades.filter(i=>Number(i.value)>0).map(i=>({codigo:i.dataset.codigo,descricao:opcoes.get(i.dataset.codigo).descricao,quantidade:Number(i.value)}));
+     if(venda)materiais=escolhidos;
+     else {
+      const remessa=remessas[indice];
+      const quantidades=Object.fromEntries(escolhidos.map(i=>[i.codigo,i.quantidade]));
+      if(Object.keys({...remessa.quantidades,...quantidades}).some(c=>(remessa.quantidades[c] || 0)!==(quantidades[c] || 0))){
+       remessa.tipo='parcial';
+       remessa.legadaSemData=false;
+      }
+      remessa.quantidades=quantidades;
+     }
+     desenharMateriais();dialog.close();
     };
    }catch{aviso.textContent='Não foi possível consultar os materiais.';}
-  };
+  }
   const anexosSalvos=q('[data-anexos]');
   for(const a of d.anexos){
    const item=document.createElement('li');item.textContent=(grupos[a.grupo] || 'Anexo')+' · ';
@@ -266,14 +279,18 @@ export function montarEntrega(painel,client,atual,teste) {
    dados.cnpj=dados.cnpj.replace(/\D/g,'');
    if(!dados.empresa || !dados.endereco || !/^\d{14}$/.test(dados.cnpj))throw Error('Informe empresa, endereço e CNPJ com 14 dígitos.');
    if(!materiais.length || materiais.length>100)throw Error('Selecione de 1 a 100 materiais com quantidade.');
-   const erroRemessas=recalcularRemessas();
+   const erroRemessas=mostrarResumo();
    if(erroRemessas)throw Error(erroRemessas);
+   for(const [i,r] of remessas.entries()){
+    if(Object.values(r.quantidades).some(v=>v>0) && !r.data_entrega && !r.legadaSemData)
+     throw Error('Informe a data de entrega da '+nomeRemessa(i).toLowerCase()+'.');
+   }
    const arquivosNovos=Object.keys(grupos).flatMap(grupo=>[...campos[grupo].files].map(file=>({grupo,file})));
    if(arquivosNovos.some(({file,grupo})=>!extensoes[file.type] || (grupo==='fotos' && file.type==='application/pdf') || file.size>20*1024*1024 || !file.size))
     throw Error('Anexe PDFs ou imagens válidas com até 20 MB cada. Fotos aceitam somente imagens.');
    return {dados:{...dados,materiais,anexos:d.anexos.slice(),
-    remessas:remessas.filter(r=>Object.values(r.quantidades).some(v=>v>0))
-     .map(r=>({tipo:r.tipo,quantidades:{...r.quantidades}}))},arquivosNovos};
+    remessas:remessas.slice(0,remessas.findLastIndex(r=>r.data_entrega || Object.values(r.quantidades).some(v=>v>0))+1)
+     .map(r=>({tipo:r.tipo,data_entrega:r.data_entrega || '',quantidades:{...r.quantidades}}))},arquivosNovos};
   }
   q('[data-pdf]').onclick=()=>{
    if(gravando || !form.reportValidity())return;
