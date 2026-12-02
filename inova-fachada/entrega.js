@@ -17,6 +17,7 @@ const novaRemessa = () => ({tipo:'parcial',quantidades:{}});
 const estilos = `
 #inova-blocos .inova-entrega {font-size:13px;display:grid;gap:12px}
 #inova-blocos .inova-entrega h2 {margin:0}
+#inova-blocos .inova-entrega .entrega-titulo {padding:8px 11px;border-radius:8px;background:var(--inova-fundo-selecionado,#6d3ae0);color:#fff;font-size:15px}
 #inova-blocos .inova-entrega .entrega-barra {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #inova-blocos .inova-entrega button.inova-controle {font-size:12px!important;min-height:32px;padding:4px 9px!important}
 #inova-blocos .inova-entrega form {display:grid;gap:10px}
@@ -83,9 +84,11 @@ export function montarEntrega(painel,client,atual,teste) {
  const arquivos=teste?null:client.storage.from(bucket);
  let pagina=0,carga=0;
  const q=seletor=>tela.querySelector(seletor);
+ const voltar=painel.querySelector('[data-entrega-voltar]');
  async function listar() {
   const versao=++carga;
-  tela.innerHTML='<style>'+estilos+'</style><div class="entrega-barra"><h2>Entregas cadastradas</h2>'+
+  voltar.hidden=true;
+  tela.innerHTML='<style>'+estilos+'</style><h2 class="entrega-titulo">Entregas cadastradas</h2><div class="entrega-barra">'+
    botao('Nova entrega','data-nova')+'</div><p role="status">Carregando…</p><div class="entrega-tabela"></div>';
   q('[data-nova]').onclick=()=>editar();
   try{
@@ -118,8 +121,9 @@ export function montarEntrega(painel,client,atual,teste) {
   let gravando=false;
   const uploads=new WeakMap();
   const input=(nome,rotulo,atributos='')=>'<label>'+rotulo+'<input name="'+nome+'" value="'+esc(d[nome])+'" '+atributos+'></label>';
-  tela.innerHTML='<style>'+estilos+'</style><div class="entrega-barra">'+botao('Voltar às entregas','data-voltar')+
-   '<h2>'+(registro?'Ficha de entrega':'Nova entrega')+'</h2></div><form>'+
+  voltar.hidden=false;
+  voltar.onclick=()=>{if(!gravando)void listar();};
+  tela.innerHTML='<style>'+estilos+'</style><h2 class="entrega-titulo">'+(registro?'Ficha de entrega':'Nova entrega')+'</h2><form>'+
    '<fieldset><legend>Dados do envio</legend><div class="entrega-grade">'+
    input('empresa','Nome da empresa','required maxlength="160"')+input('cnpj','CNPJ','required maxlength="18" inputmode="numeric"')+
    input('endereco','Endereço','required maxlength="500"')+input('fretebras','Fretebras','maxlength="240" placeholder="Código, referência ou link"')+
@@ -204,7 +208,6 @@ export function montarEntrega(painel,client,atual,teste) {
   };
   mostrarMateriais();
   desenharRemessas();
-  q('[data-voltar]').onclick=()=>{if(!gravando)void listar();};
   q('[data-fechar]').onclick=()=>dialog.close();
   q('[data-materiais]').onclick=async()=>{
    lista.replaceChildren();q('[data-aplicar]').disabled=true;
@@ -286,7 +289,7 @@ export function montarEntrega(painel,client,atual,teste) {
    const botoes=[...form.querySelectorAll('button')];
    try{
     const {dados,arquivosNovos}=coletar();
-    gravando=true;botoes.forEach(b=>b.disabled=true);
+    gravando=true;voltar.disabled=true;botoes.forEach(b=>b.disabled=true);
     mensagem.textContent='Salvando entrega…';
     for(const {grupo,file} of arquivosNovos){
      let anexo=uploads.get(file);
@@ -318,7 +321,7 @@ export function montarEntrega(painel,client,atual,teste) {
     }
     if(atual()){pagina=0;void listar();}
    }catch(error){mensagem.textContent=error.message;}
-   finally{gravando=false;botoes.forEach(b=>b.disabled=false);}
+   finally{gravando=false;voltar.disabled=false;botoes.forEach(b=>b.disabled=false);}
   });
  }
  void listar();
