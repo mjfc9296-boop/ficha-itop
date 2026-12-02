@@ -8,6 +8,12 @@ const formatarCnpj = valor => (valor || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4
 const botao = (texto, attrs='')=>'<button class="inova-controle" type="button" '+attrs+'>'+texto+'</button>';
 const ehMaterial = descricao => /^(?:blocos?|espa[cç]ador(?:es)?)\b/i.test(descricao.trim());
 const imagens = Object.keys(extensoes).filter(tipo=>tipo.startsWith('image/')).join(',');
+const itensRemessa = [
+ ['01','Blocos 10'],['02','Blocos 13'],['03','Blocos 15'],['04','Blocos 20'],
+ ['05','Espaçadores 10'],['06','Espaçadores 13'],['07','Espaçadores 15'],['08','Espaçadores 20']
+];
+const unidades = new Intl.NumberFormat('pt-BR');
+const novaRemessa = () => ({tipo:'parcial',quantidades:{}});
 const estilos = `
 #inova-blocos .inova-entrega {font-size:13px;display:grid;gap:12px}
 #inova-blocos .inova-entrega h2 {margin:0}
@@ -27,6 +33,10 @@ const estilos = `
 #inova-blocos .inova-entrega .entrega-tabela {overflow:auto}
 #inova-blocos .inova-entrega .entrega-tabela :is(td,th) {padding:5px 7px;font-size:12px;white-space:nowrap}
 #inova-blocos .inova-entrega ul {margin:6px 0;padding-left:18px;overflow-wrap:anywhere}
+#inova-blocos .inova-entrega .entrega-remessas table {min-width:940px;width:100%}
+#inova-blocos .inova-entrega .entrega-remessas :is(select,input) {width:100%;min-width:64px;font-size:12px!important}
+#inova-blocos .inova-entrega .entrega-remessas select {min-width:78px}
+#inova-blocos .inova-entrega .entrega-remessas input {text-align:center;min-height:30px}
 `;
 
 function gerarPdf(dados) {
@@ -52,6 +62,15 @@ function gerarPdf(dados) {
  for(const [grupo,rotulo] of Object.entries(grupos)){
   const nomes=dados.anexos.filter(a=>a.grupo===grupo).map(a=>a.nome);
   escrever(rotulo+': '+(nomes.join(', ') || '—'));
+ }
+ if(dados.remessas?.length){
+  y+=4;escrever('Entrega fracionada',true);
+  escrever('Total do pedido: '+unidades.format(dados.materiais.reduce((n,item)=>n+item.quantidade,0))+' un.');
+  dados.remessas.forEach((remessa,i)=>{
+   const itens=itensRemessa.filter(([codigo])=>remessa.quantidades[codigo])
+    .map(([codigo,nome])=>nome+': '+unidades.format(remessa.quantidades[codigo]));
+   escrever((i+1)+'ª remessa ('+(remessa.tipo==='total'?'Total':'Parcial')+'): '+itens.join(' | '));
+  });
  }
  doc.save('entrega-'+dados.data_envio+'.pdf');
 }
@@ -95,6 +114,7 @@ export function montarEntrega(painel,client,atual,teste) {
   const id=registro?.id || crypto.randomUUID();
   const d=registro?.dados || {materiais:[],anexos:[]};
   let materiais=d.materiais.slice();
+  const remessas=d.remessas?.length?d.remessas.map(r=>({tipo:r.tipo,quantidades:{...r.quantidades}})):[novaRemessa()];
   let gravando=false;
   const uploads=new WeakMap();
   const input=(nome,rotulo,atributos='')=>'<label>'+rotulo+'<input name="'+nome+'" value="'+esc(d[nome])+'" '+atributos+'></label>';
@@ -109,6 +129,11 @@ export function montarEntrega(painel,client,atual,teste) {
    Object.entries(grupos).map(([grupo,rotulo])=>'<label>'+rotulo+'<input type="file" name="'+grupo+'" accept="'+
     (grupo==='fotos'?imagens:'application/pdf,'+imagens)+'" '+(['fotos','outros'].includes(grupo)?'multiple':'')+'></label>').join('')+
    '</div><label>Satisfação do cliente<textarea name="satisfacao" maxlength="1500" rows="3">'+esc(d.satisfacao)+'</textarea></label><ul data-anexos></ul></fieldset>'+
+   '<fieldset><legend>Entrega fracionada</legend><p data-total-pedido></p><div class="entrega-tabela entrega-remessas" tabindex="0" aria-label="Quantidades por remessa">'+
+   '<table class="inova-tabela-sc"><thead><tr><th scope="col">Remessa</th><th scope="col">Tipo</th>'+
+   itensRemessa.map(([,nome])=>'<th scope="col">'+nome+'</th>').join('')+
+   '<th scope="col">Ações</th></tr></thead><tbody data-remessas></tbody></table></div>'+
+   '<p data-aviso-remessa role="status"></p>'+botao('Adicionar remessa','data-nova-remessa')+'</fieldset>'+
    '<div class="entrega-barra"><button class="inova-controle" type="submit">Salvar entrega</button>'+botao('Gerar PDF','data-pdf')+'</div><p role="status"></p></form>'+
    '<dialog aria-label="Materiais de envio"><h2>Materiais de envio</h2><p role="status" data-catalogo-status></p>'+
    '<div class="entrega-opcoes"></div><div class="entrega-barra">'+botao('Cancelar','data-fechar')+botao('Aplicar quantidades','data-aplicar')+'</div></dialog>';
@@ -116,7 +141,69 @@ export function montarEntrega(painel,client,atual,teste) {
   campos.cnpj.value=formatarCnpj(d.cnpj);
   const dialog=q('dialog'), lista=q('.entrega-opcoes');
   const mostrarMateriais=()=>{q('[data-selecionados]').innerHTML=materiais.map(i=>'<li>'+esc(i.codigo+' · '+i.descricao+' · '+i.quantidade+' un.')+'</li>').join('');};
+  const corpoRemessas=q('[data-remessas]');
+  const recalcularRemessas=()=>{
+   const total=materiais.reduce((n,item)=>n+item.quantidade,0);
+   const saldo=Object.fromEntries(itensRemessa.map(([codigo])=>[codigo,materiais.find(i=>i.codigo===codigo)?.quantidade || 0]));
+   const foraDaGrade=total-Object.values(saldo).reduce((n,v)=>n+v,0);
+   q('[data-total-pedido]').textContent='Total do pedido: '+unidades.format(total)+' un.'+
+    (foraDaGrade?' · Outros materiais: '+unidades.format(foraDaGrade)+' un.':'');
+   for(const celula of corpoRemessas.querySelectorAll('[data-total-item]'))celula.textContent=unidades.format(saldo[celula.dataset.totalItem]);
+   let erro='';
+   [...corpoRemessas.querySelectorAll('[data-remessa]')].forEach((linha,i)=>{
+    const remessa=remessas[i];
+    for(const input of linha.querySelectorAll('input')){
+     const codigo=input.dataset.item;
+     const limite=Math.max(0,saldo[codigo]);
+     input.max=String(limite);
+     input.readOnly=remessa.tipo==='total';
+     if(input.readOnly){
+      remessa.quantidades[codigo]=limite;
+      input.value=String(limite);
+     }
+     const quantidade=remessa.quantidades[codigo] ?? 0;
+     if(input.validity.badInput || !Number.isSafeInteger(quantidade) || quantidade<0 || quantidade>limite)
+      erro='Confira as quantidades da '+(i+1)+'ª remessa. Elas devem ser inteiras e respeitar o saldo do pedido.';
+     saldo[codigo]-=quantidade;
+    }
+   });
+   for(const celula of corpoRemessas.querySelectorAll('[data-saldo]'))celula.textContent=unidades.format(saldo[celula.dataset.saldo]);
+   q('[data-aviso-remessa]').textContent=erro;
+   return erro;
+  };
+  const desenharRemessas=()=>{
+   corpoRemessas.innerHTML='<tr><th scope="row" colspan="2">Total por item</th>'+
+    itensRemessa.map(([codigo])=>'<td data-total-item="'+codigo+'"></td>').join('')+'<td></td></tr>'+
+    remessas.map((r,i)=>'<tr data-remessa><th scope="row">'+(i+1)+'ª remessa</th>'+
+    '<td><select aria-label="Tipo da '+(i+1)+'ª remessa"><option value="total" '+(r.tipo==='total'?'selected':'')+
+    '>Total</option><option value="parcial" '+(r.tipo==='parcial'?'selected':'')+'>Parcial</option></select></td>'+
+    itensRemessa.map(([codigo,nome])=>'<td><input type="number" min="0" step="1" data-item="'+codigo+
+     '" aria-label="'+nome+' da '+(i+1)+'ª remessa" value="'+esc(r.quantidades[codigo] ?? '')+'"></td>').join('')+
+    '<td>'+(remessas.length>1?botao('Remover','data-remover="'+i+'" aria-label="Remover '+(i+1)+'ª remessa"'):'')+'</td></tr>').join('')+
+    '<tr><th scope="row" colspan="2">Saldo a enviar</th>'+itensRemessa.map(([codigo])=>'<td data-saldo="'+codigo+'"></td>').join('')+'<td></td></tr>';
+   recalcularRemessas();
+  };
+  corpoRemessas.addEventListener('input',e=>{
+   const linha=e.target.closest('[data-remessa]');
+   if(!linha)return;
+   const remessa=remessas[[...corpoRemessas.querySelectorAll('[data-remessa]')].indexOf(linha)];
+   if(e.target.matches('select'))remessa.tipo=e.target.value;
+   else if(e.target.dataset.item)remessa.quantidades[e.target.dataset.item]=Number(e.target.value);
+   recalcularRemessas();
+  });
+  corpoRemessas.addEventListener('click',e=>{
+   const botao=e.target.closest('[data-remover]');
+   if(!botao)return;
+   remessas.splice(Number(botao.dataset.remover),1);
+   desenharRemessas();
+   q('[data-nova-remessa]').focus();
+  });
+  q('[data-nova-remessa]').onclick=()=>{
+   remessas.push(novaRemessa());desenharRemessas();
+   corpoRemessas.querySelectorAll('select')[remessas.length-1].focus();
+  };
   mostrarMateriais();
+  desenharRemessas();
   q('[data-voltar]').onclick=()=>{if(!gravando)void listar();};
   q('[data-fechar]').onclick=()=>dialog.close();
   q('[data-materiais]').onclick=async()=>{
@@ -151,7 +238,7 @@ export function montarEntrega(painel,client,atual,teste) {
      const quantidades=[...lista.querySelectorAll('input')];
      if(!quantidades.every(i=>i.reportValidity()))return;
      materiais=quantidades.filter(i=>Number(i.value)>0).map(i=>({codigo:i.dataset.codigo,descricao:opcoes.get(i.dataset.codigo).descricao,quantidade:Number(i.value)}));
-     mostrarMateriais();dialog.close();
+     mostrarMateriais();recalcularRemessas();dialog.close();
     };
    }catch{aviso.textContent='Não foi possível consultar os materiais.';}
   };
@@ -176,10 +263,14 @@ export function montarEntrega(painel,client,atual,teste) {
    dados.cnpj=dados.cnpj.replace(/\D/g,'');
    if(!dados.empresa || !dados.endereco || !/^\d{14}$/.test(dados.cnpj))throw Error('Informe empresa, endereço e CNPJ com 14 dígitos.');
    if(!materiais.length || materiais.length>100)throw Error('Selecione de 1 a 100 materiais com quantidade.');
+   const erroRemessas=recalcularRemessas();
+   if(erroRemessas)throw Error(erroRemessas);
    const arquivosNovos=Object.keys(grupos).flatMap(grupo=>[...campos[grupo].files].map(file=>({grupo,file})));
    if(arquivosNovos.some(({file,grupo})=>!extensoes[file.type] || (grupo==='fotos' && file.type==='application/pdf') || file.size>20*1024*1024 || !file.size))
     throw Error('Anexe PDFs ou imagens válidas com até 20 MB cada. Fotos aceitam somente imagens.');
-   return {dados:{...dados,materiais,anexos:d.anexos.slice()},arquivosNovos};
+   return {dados:{...dados,materiais,anexos:d.anexos.slice(),
+    remessas:remessas.filter(r=>Object.values(r.quantidades).some(v=>v>0))
+     .map(r=>({tipo:r.tipo,quantidades:{...r.quantidades}}))},arquivosNovos};
   }
   q('[data-pdf]').onclick=()=>{
    if(gravando || !form.reportValidity())return;
