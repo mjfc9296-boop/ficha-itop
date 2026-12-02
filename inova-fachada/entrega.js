@@ -44,6 +44,7 @@ const estilos = `
 #inova-blocos .inova-entrega .entrega-cartao ul {overflow-x:auto}
 #inova-blocos .inova-entrega .entrega-cartao ul li {font-size:11px;line-height:1.4;white-space:nowrap}
 #inova-blocos .inova-entrega legend button.inova-controle {min-height:24px;padding:2px 10px!important;font-size:12px!important}
+#inova-blocos .inova-entrega .entrega-legenda-acoes {display:flex;align-items:center;gap:6px}
 #inova-blocos .inova-entrega label[hidden] {display:none!important}
 #inova-blocos .inova-entrega .entrega-resumo table {width:max-content!important;max-width:none;table-layout:auto!important;margin-inline:auto!important}
 #inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 10px!important;border-bottom:1px solid #c7dfe0;text-align:center!important}
@@ -229,11 +230,11 @@ export function montarEntrega(painel,client,atual,teste) {
    q('[data-selecionados]').innerHTML=listar(materiais);
    corpoRemessas.innerHTML=remessas.map((r,i)=>{
     const nome=nomeRemessa(i);
-    return '<fieldset class="entrega-cartao"><legend>'+nome+'</legend>'+
-     '<label>Data de entrega<input type="date" data-data-remessa="'+i+'" value="'+esc(r.data_entrega)+'"></label>'+
-     '<div class="entrega-barra">'+botao(nome,'data-materiais="'+i+'"')+
+    return '<fieldset class="entrega-cartao"><legend><span class="entrega-legenda-acoes">'+botao(nome,'data-materiais="'+i+'"')+
      (i===remessas.length-1 && remessas.length<3?botao('+','data-nova-remessa aria-label="Adicionar '+nomeRemessa(i+1)+'"'):'')+
-     (i>0?botao('Remover','data-remover="'+i+'" aria-label="Remover '+nome+'"'):'')+'</div>'+
+     '</span></legend>'+
+     '<label>Data de entrega<input type="date" data-data-remessa="'+i+'" value="'+esc(r.data_entrega)+'"></label>'+
+     (i>0?botao('Remover','data-remover="'+i+'" aria-label="Remover '+nome+'"'):'')+
      '<ul>'+listar(Object.entries(r.quantidades).filter(([,qtd])=>qtd>0).map(([codigo,quantidade])=>
       ({codigo,quantidade,descricao:materiais.find(m=>m.codigo===codigo)?.descricao || 'Produto fora da venda'})))+'</ul></fieldset>';
    }).join('');
