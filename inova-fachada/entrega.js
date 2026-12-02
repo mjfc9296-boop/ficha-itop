@@ -46,12 +46,13 @@ const estilos = `
 #inova-blocos .inova-entrega legend button.inova-controle {min-height:24px;padding:2px 10px!important;font-size:12px!important}
 #inova-blocos .inova-entrega .entrega-legenda-acoes {display:flex;align-items:center;gap:6px}
 #inova-blocos .inova-entrega label[hidden] {display:none!important}
-#inova-blocos .inova-entrega .entrega-resumo table {width:max-content!important;max-width:none;table-layout:auto!important;margin-inline:auto!important}
-#inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 10px!important;border-bottom:1px solid #c7dfe0;text-align:center!important}
+#inova-blocos .inova-entrega .entrega-resumo table {width:max-content!important;min-width:0!important;max-width:none;table-layout:auto!important;margin-inline:auto!important}
+#inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 9px!important;border-bottom:1px solid #dcd3ec;text-align:center!important}
+#inova-blocos .inova-entrega .entrega-resumo th:first-child {text-align:left!important;padding-right:12px!important}
 #inova-blocos .inova-entrega .entrega-resumo td {font-variant-numeric:tabular-nums}
 #inova-blocos .inova-entrega .entrega-resumo tfoot :is(td,th) {background:#d9eeed;border-top:2px solid #8eb5b4;font-weight:600!important}
-#inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(odd) > * {background:#fff}
-#inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(even) > * {background:#eaf5f5}
+#inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(odd) > * {background:#fff!important}
+#inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(even) > * {background:#f7f2fc!important}
 #inova-blocos .inova-entrega .entrega-resumo tr[data-separador] > * {border-top:2px solid #8eb5b4}
 @media(min-width:760px){
  #inova-blocos .inova-entrega dialog {position:fixed;inset:0 14px 0 auto;margin:auto 0;width:min(540px,51vw);height:fit-content}
