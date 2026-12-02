@@ -1007,3 +1007,41 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('resize', scheduleColors);
   scheduleColors();
 })();
+
+
+/* A fatura aceita valor com separador decimal ou digitação direta em centavos. */
+(() => {
+ const conta = document.getElementById('conta');
+ if (!conta) return;
+ conta.placeholder = 'Ex.: 450,25';
+ const dica = document.createElement('small');
+ dica.id = 'itop-cemig-formato';
+ dica.textContent = 'Digite 450,25 ou 45025 para R$ 450,25.';
+ conta.after(dica);
+ const descricoes = conta.getAttribute('aria-describedby');
+ conta.setAttribute('aria-describedby', [descricoes, dica.id].filter(Boolean).join(' '));
+ const formato = new Intl.NumberFormat('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+ let editado = false;
+
+ function concluirEdicao() {
+  if (!editado) return;
+  editado = false;
+  const bruto = conta.value.trim().replace(/^R\$\s*/i, '');
+  let valor;
+  if (/^\d+$/.test(bruto)) valor = Number(bruto) / 100;
+  else if (/^\d+(?:\.\d{3})*,\d{1,2}$/.test(bruto)) valor = Number(bruto.replace(/\./g, '').replace(',', '.'));
+  else if (/^\d+\.\d{1,2}$/.test(bruto)) valor = Number(bruto);
+  if (Number.isFinite(valor)) {
+   conta.value = formato.format(valor);
+   conta.dispatchEvent(new Event('input', {bubbles:true}));
+  }
+ }
+
+ conta.addEventListener('input', evento => {
+  if (evento.isTrusted) editado = true;
+  // Evita recalcular com reais inteiros enquanto o usuário ainda digita centavos.
+  if (editado && /^\d+$/.test(conta.value.trim().replace(/^R\$\s*/i, ''))) evento.stopImmediatePropagation();
+ }, {capture:true});
+ conta.addEventListener('blur', concluirEdicao);
+ conta.addEventListener('keydown', evento => { if (evento.key === 'Enter') concluirEdicao(); });
+})();
