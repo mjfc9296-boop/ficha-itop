@@ -9,6 +9,9 @@ const botao = (texto, attrs='')=>'<button class="inova-controle" type="button" '
 const ehMaterial = descricao => /^(?:blocos?|espa[cç]ador(?:es)?)\b/i.test(descricao.trim());
 const imagens = Object.keys(extensoes).filter(tipo=>tipo.startsWith('image/')).join(',');
 const unidades = new Intl.NumberFormat('pt-BR');
+const espacadorPorBloco = {'01':'05','02':'06','03':'07','04':'08'};
+const fretes = {proprio:'Próprio',fretebras:'Fretebras'};
+const tipoFrete = dados => dados.tipo_frete || (dados.fretebras?'fretebras':'proprio');
 const nomesRemessa = ['Primeira remessa','Segunda remessa','Terceira remessa'];
 const nomeRemessa = i => nomesRemessa[i] || (i+1)+'ª remessa';
 const novaRemessa = () => ({tipo:'parcial',data_entrega:'',quantidades:{}});
@@ -37,6 +40,24 @@ const estilos = `
 #inova-blocos .inova-entrega .entrega-cartao [data-materiais] {width:max-content;max-width:100%;text-align:left}
 #inova-blocos .inova-entrega .entrega-cartao input[type=date] {max-width:160px;min-height:30px;margin-bottom:6px}
 #inova-blocos .inova-entrega .entrega-cartao li {font-size:12px}
+#inova-blocos .inova-entrega .entrega-cartao ul {overflow-x:auto}
+#inova-blocos .inova-entrega .entrega-cartao ul li {font-size:11px;line-height:1.4;white-space:nowrap}
+#inova-blocos .inova-entrega legend button.inova-controle {min-height:24px;padding:2px 10px!important;font-size:12px!important}
+#inova-blocos .inova-entrega label[hidden] {display:none!important}
+#inova-blocos .inova-entrega .entrega-resumo table {width:max-content!important;max-width:none;table-layout:auto!important;margin-inline:0}
+#inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 10px!important;border-bottom:1px solid #c7dfe0}
+#inova-blocos .inova-entrega .entrega-resumo td {text-align:right;font-variant-numeric:tabular-nums}
+#inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(odd) > * {background:#fff}
+#inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(even) > * {background:#eaf5f5}
+#inova-blocos .inova-entrega .entrega-resumo tr[data-separador] > * {border-top:2px solid #8eb5b4}
+@media(min-width:760px){
+ #inova-blocos .inova-entrega dialog {position:fixed;inset:0 14px 0 auto;margin:auto 0;width:min(540px,51vw);height:fit-content}
+ #inova-blocos .inova-entrega dialog::backdrop {background:#142b2c22}
+}
+@media(max-width:759px){
+ #inova-blocos .inova-entrega dialog {position:fixed;inset:auto 0 8px;margin:0 auto;max-height:56dvh;box-sizing:border-box}
+ #inova-blocos .inova-entrega .entrega-opcoes {max-height:32dvh}
+}
 `;
 
 function gerarPdf(dados) {
@@ -54,7 +75,8 @@ function gerarPdf(dados) {
  }
  escrever('INOVA BLOCOS | Formulário de entrega',true);
  y+=4;
- for(const [rotulo,valor] of [['Empresa',dados.empresa],['CNPJ',formatarCnpj(dados.cnpj)],['Endereço',dados.endereco],['Fretebras',dados.fretebras],['Data de envio',dataBR(dados.data_envio)]])escrever(rotulo+': '+(valor || '—'));
+ for(const [rotulo,valor] of [['Empresa',dados.empresa],['CNPJ',formatarCnpj(dados.cnpj)],['Endereço',dados.endereco],['Tipo de frete',fretes[tipoFrete(dados)]],['Data de envio',dataBR(dados.data_envio)]])escrever(rotulo+': '+(valor || '—'));
+ if(tipoFrete(dados)==='fretebras')escrever('Número do frete: '+(dados.fretebras || '—'));
  y+=4;escrever('Materiais de envio',true);
  for(const item of dados.materiais)escrever(item.codigo+' | '+item.descricao+' | '+item.quantidade+' un.');
  y+=4;escrever('Comprovantes e satisfação',true);
@@ -125,13 +147,16 @@ export function montarEntrega(painel,client,atual,teste) {
   tela.innerHTML='<style>'+estilos+'</style><h2 class="entrega-titulo">'+(registro?'Ficha de entrega':'Nova entrega')+'</h2><form>'+
    '<fieldset><legend>Dados do envio</legend><div class="entrega-grade">'+
    input('empresa','Nome da empresa','required maxlength="160"')+input('cnpj','CNPJ','required maxlength="18" inputmode="numeric"')+
-   input('endereco','Endereço','required maxlength="500"')+input('fretebras','Fretebras','maxlength="240" placeholder="Código, referência ou link"')+
+   input('endereco','Endereço','required maxlength="500"')+
+   '<label>Tipo de frete<select name="tipo_frete">'+Object.entries(fretes).map(([id,nome])=>
+    '<option value="'+id+'" '+(id===tipoFrete(d)?'selected':'')+'>'+nome+'</option>').join('')+'</select></label>'+
+   '<label data-numero-frete>Número do frete<input name="fretebras" maxlength="240" value="'+esc(d.fretebras)+'"></label>'+
    input('data_envio','Data de envio','type="date" required')+'</div></fieldset>'+
-   '<div class="entrega-remessas"><fieldset class="entrega-cartao"><legend>Venda total</legend>'+botao('Venda total','data-materiais="venda"')+'<ul data-selecionados></ul></fieldset>'+
+   '<div class="entrega-remessas"><fieldset class="entrega-cartao"><legend>'+botao('Venda total','data-materiais="venda"')+'</legend><ul data-selecionados></ul></fieldset>'+
     '<div data-remessas class="entrega-remessas"></div></div>'+
    '<fieldset><legend>Resumo de venda e entrega</legend><p data-total-pedido></p>'+
-    '<div class="entrega-tabela" tabindex="0" aria-label="Resumo de venda e entrega"><table class="inova-tabela-sc">'+
-    '<thead><tr><th scope="col">Produto</th><th scope="col">Vendido</th><th scope="col">Nas remessas</th><th scope="col">Falta entregar</th></tr></thead>'+
+    '<div class="entrega-tabela entrega-resumo" tabindex="0" aria-label="Resumo de venda e entrega"><table class="inova-tabela-sc">'+
+    '<thead><tr data-cabecalho-resumo></tr></thead>'+
     '<tbody data-resumo></tbody></table></div><p data-aviso-remessa role="status"></p></fieldset>'+
    '<fieldset><legend>Comprovantes, satisfação e fotos</legend><div class="entrega-grade">'+
    Object.entries(grupos).map(([grupo,rotulo])=>'<label>'+rotulo+'<input type="file" name="'+grupo+'" accept="'+
@@ -141,14 +166,33 @@ export function montarEntrega(painel,client,atual,teste) {
    '<dialog aria-label="Materiais de envio"><h2>Materiais de envio</h2><p role="status" data-catalogo-status></p>'+
    '<div class="entrega-opcoes"></div><div class="entrega-barra">'+botao('Cancelar','data-fechar')+botao('Aplicar quantidades','data-aplicar')+'</div></dialog>';
   const form=q('form'), campos=form.elements, mensagem=form.querySelector('[role=status]');
+  const atualizarFrete=()=>{
+   const externo=campos.tipo_frete.value==='fretebras';
+   q('[data-numero-frete]').hidden=!externo;
+   campos.fretebras.required=externo;
+  };
+  campos.tipo_frete.addEventListener('change',atualizarFrete);
+  atualizarFrete();
   campos.cnpj.value=formatarCnpj(d.cnpj);
   const dialog=q('dialog'), lista=q('.entrega-opcoes');
+  lista.addEventListener('input',e=>{
+   const bloco=e.target;
+   const par=espacadorPorBloco[bloco.dataset.codigo];
+   if(!par)return;
+   const espacador=lista.querySelector('[data-codigo="'+par+'"]');
+   const quantidade=Number(bloco.value);
+   bloco.setCustomValidity(!espacador && quantidade>0?'Inclua o espaçador correspondente na venda antes de preencher a remessa.':'');
+   if(espacador && Number.isInteger(quantidade) && quantidade>=0)
+    espacador.value=String(quantidade*4);
+  });
   const corpoRemessas=q('[data-remessas]');
   function limiteRemessa(codigo,i){
    return (materiais.find(m=>m.codigo===codigo)?.quantidade || 0) -
     remessas.reduce((n,r,j)=>i===j?n:n+Number(r.quantidades[codigo] || 0),0);
   }
   function mostrarResumo(){
+   q('[data-cabecalho-resumo]').innerHTML=['Produto','Venda total',...remessas.map((_,i)=>(i+1)+'ª remessa'),'Restam']
+    .map(nome=>'<th scope="col">'+nome+'</th>').join('');
    const somas=new Map();
    for(const item of materiais)somas.set(item.codigo,{...item,enviado:0});
    for(const r of remessas)for(const [codigo,qtd] of Object.entries(r.quantidades)){
@@ -157,17 +201,21 @@ export function montarEntrega(painel,client,atual,teste) {
     somas.get(codigo).enviado+=Number(qtd);
    }
    let vendido=0, enviado=0, excedeu=false, falta=0;
-   q('[data-resumo]').innerHTML=[...somas.values()].map(m=>{
+   let eraEspacador=false;
+   q('[data-resumo]').innerHTML=[...somas.values()].map((m,i)=>{
     vendido+=m.quantidade;enviado+=m.enviado;
     const saldo=m.quantidade-m.enviado;
     falta+=Math.max(0,saldo);
     if(saldo<0)excedeu=true;
-    return '<tr><th scope="row">'+esc(m.codigo+' · '+m.descricao)+'</th>'+
-     [unidades.format(m.quantidade),unidades.format(m.enviado),saldo<0?'Excesso: '+unidades.format(-saldo):unidades.format(saldo)]
+    const atualEspacador=/^espa[cç]ador/i.test(m.descricao);
+    const separador=i>0 && atualEspacador!==eraEspacador;
+    eraEspacador=atualEspacador;
+    return '<tr'+(separador?' data-separador':'')+'><th scope="row">'+esc(m.codigo+' · '+m.descricao)+'</th>'+
+     [unidades.format(m.quantidade),...remessas.map(r=>unidades.format(r.quantidades[m.codigo] || 0)),saldo<0?'Excesso: '+unidades.format(-saldo):unidades.format(saldo)]
       .map(v=>'<td>'+v+'</td>').join('')+'</tr>';
    }).join('');
    q('[data-total-pedido]').textContent='Venda total: '+unidades.format(vendido)+' un. · Nas remessas: '+
-    unidades.format(enviado)+' un. · Falta entregar: '+unidades.format(falta)+' un.';
+    unidades.format(enviado)+' un. · Restam: '+unidades.format(falta)+' un.';
    const aviso=excedeu?'Há produtos com remessas acima do vendido. Ajuste as quantidades antes de salvar.':'';
    q('[data-aviso-remessa]').textContent=aviso;
    return aviso;
@@ -275,7 +323,9 @@ export function montarEntrega(painel,client,atual,teste) {
    item.append(b);anexosSalvos.append(item);
   }
   function coletar() {
-   const dados=Object.fromEntries(['empresa','cnpj','endereco','fretebras','data_envio','satisfacao'].map(k=>[k,campos[k].value.trim()]));
+   const dados=Object.fromEntries(['empresa','cnpj','endereco','tipo_frete','fretebras','data_envio','satisfacao'].map(k=>[k,campos[k].value.trim()]));
+   if(dados.tipo_frete==='proprio')dados.fretebras='';
+   else if(!dados.fretebras)throw Error('Informe o número do frete da Fretebras.');
    dados.cnpj=dados.cnpj.replace(/\D/g,'');
    if(!dados.empresa || !dados.endereco || !/^\d{14}$/.test(dados.cnpj))throw Error('Informe empresa, endereço e CNPJ com 14 dígitos.');
    if(!materiais.length || materiais.length>100)throw Error('Selecione de 1 a 100 materiais com quantidade.');
