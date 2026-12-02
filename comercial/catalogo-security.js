@@ -43,6 +43,17 @@ const minimumQuantity = name => name === iaAvulsa ? 4 : 1;
 const setupAmount = item => (products.get(item.name)?.[3] || 0) * item.q;
 const isPortaria = name => name === portaria[0][0];
 
+function securityPlans(mode) {
+  if (mode === 'portaria') return {'Portaria virtual': portaria};
+  if (mode === 'combo') return Object.fromEntries(fibra.map(([name]) =>
+    [name, combos.filter(([product]) => product.startsWith(name + ' + '))]));
+  return Object.fromEntries(Object.entries(avulsos).filter(([name]) => name !== 'Portaria virtual'));
+}
+
+function securityExtras(combo) {
+  return extraCameras.filter((_, i) => combo.endsWith(' + ' + extraBase[i]));
+}
+
 function quoteNotes(items) {
   const fees = items.filter(item => setupAmount(item) > 0);
   const lines = fees.map(item => item.name + ': ' + money(setupAmount(item) / 100));
@@ -154,5 +165,4 @@ function install() {
   recalc();
 }
 
-install();
-export {isCombo, isPortaria, minimumQuantity, quoteNotes};
+export {install as installSecurityCatalog, isCombo, isPortaria, minimumQuantity, quoteNotes, securityPlans, securityExtras};

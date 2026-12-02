@@ -890,6 +890,10 @@ document.addEventListener('DOMContentLoaded', () => {
     moduleHeading.replaceWith(card);
     moduleActions.remove();
   }
+  const security = document.getElementById('portaria-seguranca');
+  if (security) import('./comercial/orcamento-security.js?v=20261202')
+    .then(({montarOrcamentoSecurity}) => montarOrcamentoSecurity(security))
+    .catch(error => console.error('Não foi possível iniciar o orçamento Security.', error));
 })();
 
 /* Barra de ações e campos de identificação da sondagem. */

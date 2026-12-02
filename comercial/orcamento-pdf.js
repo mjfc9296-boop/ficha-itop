@@ -6,7 +6,7 @@
   const date = value => value ? value.split('-').reverse().join('/') : 'Não informada';
   function create(draft, unit, energy = {}, {retention = false, security = false, logo = null} = {}) {
     if (!window.jspdf?.jsPDF) throw Error('Biblioteca de PDF indisponível. Recarregue a página e tente novamente.');
-    if (!unit && !retention) throw Error('Selecione a unidade ITOP emissora.');
+    if (!unit && !retention && !security) throw Error('Selecione a unidade ITOP emissora.');
     const doc = new window.jspdf.jsPDF({unit: 'mm', format: 'a4', compress: true, putOnlyUsedFonts: true});
     const left = 14, right = 196, width = 182, bottom = 276;
     let y = 0;
@@ -114,6 +114,7 @@
       section('Dados do cliente');
       paragraph(draft.cliente_nome, {size: 12, bold: true});
       fields([['Cidade', draft.cliente_cidade], ['WhatsApp', draft.cliente_whatsapp], ['Nome do operador', draft.consultor_nome]]);
+      if (draft.modalidade_security) paragraph(draft.modalidade_security, {size: 9, bold: true});
     } else {
       font(7, true, MUTED); doc.text('NÚMERO DO ORÇAMENTO', left, y + 2);
       font(8); doc.text(wrap(draft.id || '—', width), left, y + 7); y += 11;
@@ -173,6 +174,16 @@
         if (draft.valor_mensal > 0) amount('Compensação estimada pela economia', (energy.saving / draft.valor_mensal * 100).toLocaleString('pt-BR', {maximumFractionDigits: 1}) + '%');
       }
       paragraph('A economia de energia é estimada e ocorre separadamente. A mensalidade ITOP é cobrada integralmente; a economia não representa desconto no pacote. Valores sujeitos a tributos, encargos e regras da distribuidora.', {size: 8, color: MUTED});
+    }
+    if (security && draft.produtos.some(item => Number.isInteger(item.setup_cents))) {
+      section('Setup por plano — pagamento único');
+      let totalSetup = 0;
+      for (const item of draft.produtos.filter(item => Number.isInteger(item.setup_cents))) {
+        const subtotal = item.setup_cents * item.q;
+        totalSetup += subtotal;
+        amount(item.name + ' · ' + item.q + ' × ' + money(item.setup_cents / 100), money(subtotal / 100));
+      }
+      amount('Total de setup (pagamento único)', money(totalSetup / 100));
     }
     if (draft.observacoes) { section('Observações comerciais'); paragraph(draft.observacoes); }
     if (draft.retorno_em) paragraph('Retorno previsto: ' + new Date(draft.retorno_em).toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo'}) + ' (horário de Brasília)', {size: 9});

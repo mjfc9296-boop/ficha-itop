@@ -1,4 +1,6 @@
-import {isCombo, isPortaria, minimumQuantity, quoteNotes} from './catalogo-security.js?v=1';
+import {installSecurityCatalog, isCombo, isPortaria, minimumQuantity, quoteNotes} from './catalogo-security.js?v=20261202';
+
+installSecurityCatalog();
 
 (() => {
   'use strict';
@@ -81,15 +83,18 @@ import {isCombo, isPortaria, minimumQuantity, quoteNotes} from './catalogo-secur
     legacy.replaceWith(panel);
     const packageModule = $('pacote');
     const securityModule = $('portaria-seguranca');
-    const securityButton = document.createElement('button');
-    securityButton.type = 'button';
-    securityButton.textContent = 'Montar orçamento Security';
+    const securityButton = securityModule.querySelector('[data-security-abrir]') || document.createElement('button');
     const securityHeading = securityModule.querySelector('section > h2');
     const securityHeader = document.createElement('div');
     securityHeader.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px';
     securityButton.style.marginInlineStart = 'auto';
-    securityHeading.replaceWith(securityHeader);
-    securityHeader.append(securityHeading, securityButton);
+    if (!securityButton.isConnected) {
+      securityButton.type = 'button';
+      securityButton.textContent = 'Montar orçamento Security';
+      securityHeading.replaceWith(securityHeader);
+      securityHeader.append(securityHeading, securityButton);
+      securityButton.addEventListener('click', () => open('portaria-seguranca'));
+    }
     const securityTab = document.querySelector('[data-module="portaria-seguranca"]');
     const pdfOnly = () => ['retencao', 'portaria-seguranca'].includes(returnModule);
     const retentionTab = document.createElement('button');
@@ -779,7 +784,6 @@ import {isCombo, isPortaria, minimumQuantity, quoteNotes} from './catalogo-secur
     input('unidade').addEventListener('change', unitInfo);
     input('emissao_data').addEventListener('change', () => { input('validade').min = input('emissao_data').value; });
     openButton.addEventListener('click', () => open());
-    securityButton.addEventListener('click', () => open('portaria-seguranca'));
     retentionTab.addEventListener('click', () => switchModule('retencao'));
     retentionModule.querySelector('button').addEventListener('click', () => open('retencao'));
     $('itop-budget-save').onclick = () => save();
