@@ -10,6 +10,7 @@ const ehMaterial = descricao => /^(?:blocos?|espa[cç]ador(?:es)?)\b/i.test(desc
 const imagens = Object.keys(extensoes).filter(tipo=>tipo.startsWith('image/')).join(',');
 const unidades = new Intl.NumberFormat('pt-BR');
 const espacadorPorBloco = {'01':'05','02':'06','03':'07','04':'08'};
+const ehBloco = item => Object.hasOwn(espacadorPorBloco,item.codigo) || /^blocos?\b/i.test(item.descricao.trim());
 const fretes = {proprio:'Próprio',fretebras:'Fretebras'};
 const tipoFrete = dados => dados.tipo_frete || (dados.fretebras?'fretebras':'proprio');
 const nomesRemessa = ['Primeira remessa','Segunda remessa','Terceira remessa'];
@@ -44,9 +45,10 @@ const estilos = `
 #inova-blocos .inova-entrega .entrega-cartao ul li {font-size:11px;line-height:1.4;white-space:nowrap}
 #inova-blocos .inova-entrega legend button.inova-controle {min-height:24px;padding:2px 10px!important;font-size:12px!important}
 #inova-blocos .inova-entrega label[hidden] {display:none!important}
-#inova-blocos .inova-entrega .entrega-resumo table {width:max-content!important;max-width:none;table-layout:auto!important;margin-inline:0}
-#inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 10px!important;border-bottom:1px solid #c7dfe0}
-#inova-blocos .inova-entrega .entrega-resumo td {text-align:right;font-variant-numeric:tabular-nums}
+#inova-blocos .inova-entrega .entrega-resumo table {width:max-content!important;max-width:none;table-layout:auto!important;margin-inline:auto!important}
+#inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 10px!important;border-bottom:1px solid #c7dfe0;text-align:center!important}
+#inova-blocos .inova-entrega .entrega-resumo td {font-variant-numeric:tabular-nums}
+#inova-blocos .inova-entrega .entrega-resumo tfoot :is(td,th) {background:#d9eeed;border-top:2px solid #8eb5b4;font-weight:600!important}
 #inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(odd) > * {background:#fff}
 #inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(even) > * {background:#eaf5f5}
 #inova-blocos .inova-entrega .entrega-resumo tr[data-separador] > * {border-top:2px solid #8eb5b4}
@@ -87,7 +89,7 @@ function gerarPdf(dados) {
  }
  if(dados.remessas?.length){
   y+=4;escrever('Entrega fracionada',true);
-  escrever('Total do pedido: '+unidades.format(dados.materiais.reduce((n,item)=>n+item.quantidade,0))+' un.');
+  escrever('Total de blocos vendidos: '+unidades.format(dados.materiais.filter(ehBloco).reduce((n,item)=>n+item.quantidade,0))+' un.');
   dados.remessas.forEach((remessa,i)=>{
    const itens=Object.entries(remessa.quantidades).filter(([,q])=>q>0)
     .map(([codigo,q])=>(dados.materiais.find(item=>item.codigo===codigo)?.descricao || codigo)+': '+unidades.format(q));
@@ -154,10 +156,10 @@ export function montarEntrega(painel,client,atual,teste) {
    input('data_envio','Data de envio','type="date" required')+'</div></fieldset>'+
    '<div class="entrega-remessas"><fieldset class="entrega-cartao"><legend>'+botao('Venda total','data-materiais="venda"')+'</legend><ul data-selecionados></ul></fieldset>'+
     '<div data-remessas class="entrega-remessas"></div></div>'+
-   '<fieldset><legend>Resumo de venda e entrega</legend><p data-total-pedido></p>'+
+   '<fieldset><legend>Resumo de venda e entrega</legend>'+
     '<div class="entrega-tabela entrega-resumo" tabindex="0" aria-label="Resumo de venda e entrega"><table class="inova-tabela-sc">'+
     '<thead><tr data-cabecalho-resumo></tr></thead>'+
-    '<tbody data-resumo></tbody></table></div><p data-aviso-remessa role="status"></p></fieldset>'+
+    '<tbody data-resumo></tbody><tfoot><tr data-total-blocos></tr></tfoot></table></div><p data-aviso-remessa role="status"></p></fieldset>'+
    '<fieldset><legend>Comprovantes, satisfação e fotos</legend><div class="entrega-grade">'+
    Object.entries(grupos).map(([grupo,rotulo])=>'<label>'+rotulo+'<input type="file" name="'+grupo+'" accept="'+
     (grupo==='fotos'?imagens:'application/pdf,'+imagens)+'" '+(['fotos','outros'].includes(grupo)?'multiple':'')+'></label>').join('')+
@@ -200,12 +202,10 @@ export function montarEntrega(painel,client,atual,teste) {
     if(!somas.has(codigo))somas.set(codigo,{codigo,descricao:codigo,quantidade:0,enviado:0});
     somas.get(codigo).enviado+=Number(qtd);
    }
-   let vendido=0, enviado=0, excedeu=false, falta=0;
+   let excedeu=false;
    let eraEspacador=false;
    q('[data-resumo]').innerHTML=[...somas.values()].map((m,i)=>{
-    vendido+=m.quantidade;enviado+=m.enviado;
     const saldo=m.quantidade-m.enviado;
-    falta+=Math.max(0,saldo);
     if(saldo<0)excedeu=true;
     const atualEspacador=/^espa[cç]ador/i.test(m.descricao);
     const separador=i>0 && atualEspacador!==eraEspacador;
@@ -214,8 +214,12 @@ export function montarEntrega(painel,client,atual,teste) {
      [unidades.format(m.quantidade),...remessas.map(r=>unidades.format(r.quantidades[m.codigo] || 0)),saldo<0?'Excesso: '+unidades.format(-saldo):unidades.format(saldo)]
       .map(v=>'<td>'+v+'</td>').join('')+'</tr>';
    }).join('');
-   q('[data-total-pedido]').textContent='Venda total: '+unidades.format(vendido)+' un. · Nas remessas: '+
-    unidades.format(enviado)+' un. · Restam: '+unidades.format(falta)+' un.';
+   const blocos=[...somas.values()].filter(ehBloco);
+   const somar=valor=>blocos.reduce((n,m)=>n+valor(m),0);
+   const totais=[somar(m=>m.quantidade),...remessas.map(r=>somar(m=>Number(r.quantidades[m.codigo] || 0))),
+    somar(m=>Math.max(0,m.quantidade-m.enviado))];
+   q('[data-total-blocos]').innerHTML='<th scope="row">Total de blocos</th>'+
+    totais.map(v=>'<td>'+unidades.format(v)+'</td>').join('');
    const aviso=excedeu?'Há produtos com remessas acima do vendido. Ajuste as quantidades antes de salvar.':'';
    q('[data-aviso-remessa]').textContent=aviso;
    return aviso;
