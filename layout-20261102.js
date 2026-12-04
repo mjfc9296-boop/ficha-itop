@@ -159,9 +159,13 @@
    #inova-blocos.active:not([hidden]) {grid-template-columns:125px minmax(0,1fr);}
   }
   #inova-blocos.active:not([hidden]) .inova-menu button.inova-controle {
-   flex-shrink:0;min-height:78px;font-size:15px!important;
+   flex-shrink:0;min-height:78px!important;font-size:15px!important;
   }
   #inova-blocos .inova-menu .inova-icone {width:33px;height:33px;}
+  #inova-blocos .inova-logo:focus-within {outline:2px solid white;outline-offset:3px;}
+  #inova-blocos .inova-logo > button[data-documentos-empresa] {
+   position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;
+  }
   @media (max-width:720px) {
    #inova-blocos.active:not([hidden]) .inova-menu button.inova-controle {width:111px;}
   }
@@ -196,7 +200,7 @@
   '<svg class="inova-icone" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' +
   inovaIconPaths[inovaAreas.findIndex(([key]) => key === id)] + '"/></svg><span>' + label + '</span>' + (id === 'adm' ? '<span class="inova-adm-badge" aria-live="polite"></span>' : id === 'compras' ? '<span class="inova-alerta-decisao" data-alerta-compras="todos" hidden></span>' : '') + '</button>';
  inovaPanel.innerHTML =
-  '<div class="inova-topo"><div class="inova-marca"><span class="inova-logo"><img src="inova-fachada/topos/inova-blocos.webp" alt=""><button type="button" data-documentos-empresa aria-haspopup="dialog" aria-label="Documentos da empresa — Inova Blocos" title="Documentos da empresa" style="position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;padding:0;background:transparent;cursor:pointer"></button></span></div>' +
+  '<div class="inova-topo"><div class="inova-marca"><span class="inova-logo"><img src="inova-fachada/topos/inova-blocos.webp" alt=""><button type="button" data-documentos-empresa aria-haspopup="dialog" aria-label="Documentos da empresa — Inova Blocos" title="Documentos da empresa"></button></span></div>' +
   '<span class="inova-topo-titulo">FLUXO EFICIENTE</span><img class="inova-topo-area" src="inova-fachada/topos/inicio.webp" alt=""><span class="inova-topo-entrega" hidden>Entrega</span></div>' +
   '<nav class="inova-menu" aria-label="Áreas do Inova Blocos">' + inovaAreas.map(inovaButton).join('') + '</nav>' +
   '<div class="inova-conteudo"><header class="inova-tarja"><h1 class="inova-tarja-nome">Visão geral</h1></header><div class="inova-painel-rolagem"><div class="inova-barra-controles"><div class="inova-atalhos">' +
