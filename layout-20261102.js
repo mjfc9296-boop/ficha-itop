@@ -222,7 +222,7 @@
   if (inovaPanel.hidden || !inovaPanel.classList.contains('active')) return;
   const version = ++versaoIndicadores;
   const current = () => version === versaoIndicadores && !inovaPanel.hidden && inovaPanel.classList.contains('active');
-  import('./inova-fachada/areas-testes.js?v=20261204-producao-diaria')
+  import('./inova-fachada/areas-testes.js?v=20261204-ordem-estoque')
    .then(({atualizarIndicadoresAdm,atualizarAlertasCompras}) => {
     if(current()) return Promise.all([
      atualizarIndicadoresAdm(inovaPanel,window.itopAuthClient,simulacao,current),
@@ -292,7 +292,7 @@
   if (['documentos','compras','estoque','producao','cadastros','adm'].includes(id)) {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
-   import('./inova-fachada/areas-testes.js?v=20261204-producao-diaria')
+   import('./inova-fachada/areas-testes.js?v=20261204-ordem-estoque')
     .then(({ mountInovaAreas }) => {
      if (current()) mountInovaAreas(inovaPanel, id, window.itopAuthClient, current, simulacao, rascunho);
     })

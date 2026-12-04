@@ -679,7 +679,9 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    const t=document.createElement('table');t.className='inova-tabela-sc inova-tabela-estoque';
    t.innerHTML='<thead><tr>'+['SKU','Descrição','Tipo','Físico',...(area==='estoque'?[]:['Reservado','Disponível']),'Mínimo','Situação','Ações'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody></tbody>';
    const fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
-   rows.sort((a,b)=>(geral ? ordemGeral(a.codigo)-ordemGeral(b.codigo) : Number(abaixoMinimo(b))-Number(abaixoMinimo(a))) || a.codigo.localeCompare(b.codigo)).forEach(p=>{
+   const prioridade = geral ? p => ordemGeral(p.codigo) :
+    categoria === 'Produto acabado' ? () => 0 : p => -Number(abaixoMinimo(p));
+   rows.sort((a,b)=>prioridade(a)-prioridade(b) || a.codigo.localeCompare(b.codigo,'pt-BR',{numeric:true})).forEach(p=>{
     const tr=t.tBodies[0].insertRow();
     for(const value of [p.codigo,p.descricao])tr.insertCell().textContent=value;
     const sigla=classeEstoque(p);
