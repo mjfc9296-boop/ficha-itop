@@ -742,9 +742,12 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    const totais=new Map(Object.values(tamanhosBlocos).map(tamanho=>[tamanho,0]));
    for(const linha of linhas)totais.set(linha.tamanho,totais.get(linha.tamanho)+linha.falta);
    const fmt=new Intl.NumberFormat('pt-BR');
+   const passivoTotal=[...totais.values()].reduce((soma,falta)=>soma+falta,0);
+   const destaque=document.createElement('h3');
+   destaque.textContent='Passivo total de entregas — '+fmt.format(passivoTotal)+' '+(passivoTotal===1?'bloco pendente':'blocos pendentes');
    const resumo=document.createElement('p');
-   resumo.textContent='Falta entregar · '+[...totais].map(([tamanho,falta])=>'Bloco de '+tamanho+' cm: '+fmt.format(falta)+' un.').join(' · ');
-   lista.before(resumo);
+   resumo.textContent='Por tamanho · '+[...totais].map(([tamanho,falta])=>'Bloco de '+tamanho+' cm: '+fmt.format(falta)+' un.').join(' · ');
+   status.before(destaque,resumo);
    status.textContent=linhas.length?'O saldo baixa quando a remessa é confirmada na aba Entrega.':'Nenhum bloco pendente de entrega.';
    if(!linhas.length)return;
    const tabela=document.createElement('table');
@@ -773,7 +776,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    titulo.colSpan=5;
    titulo.textContent='Total pendente';
    total.append(titulo);
-   total.insertCell().textContent=fmt.format(linhas.reduce((soma,linha)=>soma+linha.falta,0))+' un.';
+   total.insertCell().textContent=fmt.format(passivoTotal)+' un.';
    lista.append(tabela);
   }catch{
    status.textContent='Não foi possível carregar as entregas pendentes.';
