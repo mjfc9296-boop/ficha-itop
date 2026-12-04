@@ -36,6 +36,63 @@ function simular(teste, catalogo, args) {
  registrar(produto,args.p_tipo,saldo,args.p_valor,args.p_observacao);
 }
 
+const blocos = [['01', 10], ['02', 13], ['03', 15], ['04', 20]];
+
+function montarFormularioProducao(container, client, produtos, teste, atualizarLog) {
+ const form = container.querySelector('[data-producao]');
+ const campos = form.elements;
+ const controles = form.querySelector('fieldset');
+ const mensagem = form.querySelector('[role=status]');
+ const tentativas = new Map();
+
+ form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (controles.disabled) return;
+  const itens = blocos.filter(([codigo]) => Number(campos.namedItem(codigo).value) > 0);
+  if (!itens.length) {
+   mensagem.textContent = 'Informe a quantidade produzida para pelo menos um bloco.';
+   return;
+  }
+  controles.disabled = true;
+  mensagem.textContent = 'Registrando produção…';
+  const data = campos.data.value.split('-').reverse().join('/');
+  const erros = [];
+  const registrados = [];
+  try {
+   const catalogo = teste ? await produtos() : null;
+   for (const [codigo, tamanho] of itens) {
+    const campo = campos.namedItem(codigo);
+    const args = {p_codigo: codigo, p_tipo: 'entrada', p_quantidade: Number(campo.value),
+     p_valor: null, p_observacao: 'Data da produção: ' + data};
+    const chave = JSON.stringify(args);
+    if (!tentativas.has(chave)) tentativas.set(chave, crypto.randomUUID());
+    try {
+     if (teste) simular(teste, catalogo, args);
+     else {
+      const {error} = await client.rpc('inova_testes_ajustar_estoque',
+       {p_solicitacao: tentativas.get(chave), ...args});
+      if (error) throw Error(['P0001', '42501'].includes(error.code) ? error.message :
+       'Não foi possível confirmar. Tente novamente com a mesma data e quantidade.');
+     }
+     tentativas.delete(chave);
+     registrados.push('Bloco ' + tamanho);
+     campo.value = '';
+    } catch (error) {
+     erros.push('Bloco ' + tamanho + ': ' + error.message);
+    }
+   }
+  } catch (error) {
+   erros.push(error.message);
+  } finally {
+   controles.disabled = false;
+  }
+  const aviso = registrados.length ? 'Produção registrada' + (teste ? ' na simulação' : '') +
+   ': ' + registrados.join(', ') + '.' : '';
+  mensagem.textContent = [aviso, ...erros].filter(Boolean).join(' ');
+  if (registrados.length) atualizarLog();
+ });
+}
+
 export async function montarAjustes(destino, client, produtos, teste, abrirFormulario, producao = false) {
  destino.innerHTML = `
  <style>
@@ -52,27 +109,44 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
   #inova-blocos .inova-ajustes dialog form {display:grid;gap:8px;margin:0}
   #inova-blocos .inova-ajustes dialog label {display:grid;gap:3px;min-width:0}
   #inova-blocos .inova-ajustes dialog :is(input,select) {width:100%;min-width:0;box-sizing:border-box;font-size:13px!important}
+  .inova-producao fieldset {border:0;padding:0;margin:0;min-width:0}
+  .inova-producao table {min-width:555px;margin-bottom:8px}
+  .inova-producao input {width:100%;min-width:0;box-sizing:border-box}
   #inova-blocos .inova-ajustes-dupla {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  </style>
  <section class="inova-ajustes">
  <div class="inova-ajustes-barra">
   <h2>${producao ? 'Produção' : 'Log do estoque'}</h2>
-  <button class="inova-controle" type="button" data-ajuste >${producao ? '+ Registrar produção' : '+ Ajuste manual'}</button>
+  ${producao ? '' : '<button class="inova-controle" type="button" data-ajuste>+ Ajuste manual</button>'}
   <label ${producao ? 'hidden' : ''}>Tipo <select data-filtro><option value="">Todos</option></select></label>
  </div>
+ ${producao ? `<form class="inova-producao" data-producao>
+  <fieldset>
+   <div class="inova-ajustes-tabela">
+    <table class="inova-tabela-sc">
+     <thead><tr><th scope="col">Data</th>${blocos.map(([, tamanho]) => `<th scope="col">Bloco ${tamanho}</th>`).join('')}</tr></thead>
+     <tbody><tr><td><input aria-label="Data" name="data" type="date" required></td>
+     ${blocos.map(([codigo, tamanho]) => `<td><input aria-label="Bloco ${tamanho}" name="${codigo}"
+      type="number" min="0" max="999999999" step="1" inputmode="numeric"></td>`).join('')}</tr></tbody>
+    </table>
+   </div>
+   <button type="submit" class="inova-controle">Registrar produção</button>
+  </fieldset>
+  <p role="status"></p>
+ </form>` : ''}
  <p role="status" data-log-status></p>
- <div class="inova-ajustes-tabela"></div>
+ <div class="inova-ajustes-tabela" data-log-tabela></div>
  <div class="inova-ajustes-barra">
   <button class="inova-controle" type="button" data-anterior>Anterior</button>
   <button class="inova-controle" type="button" data-proxima>Próxima</button>
  </div>
- <dialog aria-label="${producao ? 'Registrar produção' : 'Ajuste Manual de Estoque'}">
+ ${producao ? '' : `<dialog aria-label="Ajuste Manual de Estoque">
   <form>
-   <h2>${producao ? 'Registrar produção' : 'Ajuste Manual de Estoque'}</h2>
+   <h2>Ajuste Manual de Estoque</h2>
    <label>Buscar produto <input type="search" name="buscar" placeholder="SKU ou descrição"></label>
    <label>Produto <select name="codigo" required></select></label>
    <div class="inova-ajustes-dupla">
-    <label ${producao ? 'hidden' : ''}>Tipo de movimentação <select name="tipo"><option value="entrada">Entrada</option>
+    <label>Tipo de movimentação <select name="tipo"><option value="entrada">Entrada</option>
     <option value="saida">Saída</option><option value="inventario">Ajuste de inventário</option></select></label>
     <label><span data-quantidade>Quantidade</span><input name="quantidade" type="number" required min="0.001" max="999999999.999" step="0.001"></label>
    </div>
@@ -85,7 +159,7 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
     <button type="submit" class="inova-controle">Registrar</button>
    </div>
   </form>
- </dialog>
+ </dialog>`}
  </section>`;
  const q = selector => destino.querySelector(selector);
  const filtro = q('[data-filtro]');
@@ -122,13 +196,13 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
      linha.insertCell().textContent = valor;
     }
    }
-   q('.inova-ajustes-tabela').replaceChildren(...(rows.length?[tabela]:[]));
+   q('[data-log-tabela]').replaceChildren(...(rows.length?[tabela]:[]));
    anterior.disabled = inicio === 0;
    proxima.disabled = rows.length <= pagina;
    logStatus.textContent = aviso || (rows.length ? 'Página '+(inicio/pagina+1) : 'Nenhuma movimentação registrada.');
   } catch {
    if (consulta !== versao) return;
-   q('.inova-ajustes-tabela').replaceChildren();
+   q('[data-log-tabela]').replaceChildren();
    anterior.disabled = inicio === 0;
    logStatus.textContent = 'Não foi possível carregar o log.';
   }
@@ -136,6 +210,15 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
  filtro.addEventListener('change',()=>{inicio=0;void carregarLog();});
  anterior.addEventListener('click',()=>{inicio-=pagina;void carregarLog();});
  proxima.addEventListener('click',()=>{inicio+=pagina;void carregarLog();});
+
+ if (producao) {
+  montarFormularioProducao(destino, client, produtos, teste, () => {
+   inicio = 0;
+   void carregarLog();
+  });
+  void carregarLog();
+  return;
+ }
 
  const dialog = q('dialog'), form = q('form'), campos = form.elements;
  const selecionar = q('[data-ajuste]'), salvar = q('[type=submit]'), cancelar = q('[data-cancelar]');
@@ -159,7 +242,6 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
   const atual = campos.codigo.value;
   const opcoes = [new Option('Selecionar produto','')];
   for (const p of catalogo) {
-   if (producao && !Object.hasOwn(epsPorBloco,p.codigo)) continue;
    const titulo = '['+p.codigo+'] '+p.descricao;
    if (!termo || titulo.toLocaleLowerCase('pt-BR').includes(termo) || p.codigo===atual) opcoes.push(new Option(titulo,p.codigo));
   }
@@ -210,8 +292,7 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
    }
    dialog.close();
    filtro.value=''; inicio=0;
-   const confirmado = producao ? 'Produção registrada' : 'Ajuste registrado';
-   void carregarLog(confirmado + (teste ? ' na simulação.' : '.'));
+   void carregarLog('Ajuste registrado' + (teste ? ' na simulação.' : '.'));
   } catch(error) {
    mensagem.textContent = error.message;
   } finally {salvar.disabled = cancelar.disabled = false;}

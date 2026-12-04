@@ -785,7 +785,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
 
  function montarMovimentacoes(destino, nome) {
   destino.textContent='Carregando estoque…';
-  import('./estoque-ajustes.js?v=2').then(({montarAjustes})=>{
+  import('./estoque-ajustes.js?v=3').then(({montarAjustes})=>{
    if(isCurrent() && destino.isConnected) return montarAjustes(destino,client,produtos,teste,nome==='Ajuste manual',nome==='Produção');
   }).catch(()=>{destino.textContent='Não foi possível abrir as movimentações.';});
  }
@@ -800,7 +800,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    ['Saldo',['Locais']]
   ];
   host.innerHTML='<div data-estoque-menu><div class="inova-compras-nav">'+
-   botao('Log do estoque','data-estoque-pagina')+botao('Produção','data-estoque-pagina')+'</div><section class="inova-estoque-painel" aria-label="Categorias de estoque"><nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
+   botao('Log do estoque','data-estoque-pagina')+'</div><section class="inova-estoque-painel" aria-label="Categorias de estoque"><nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
    [['Estoque geral','Estoque geral'],...categoriasEstoque,['Entregas pendentes','Entregas pendentes']]
      .map(([tipo,rotulo])=>{
      const nome=rotulo.split(' - ').at(-1);
@@ -808,9 +808,12 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
     }).join('')+
    '</nav></section>'+
    '<section class="inova-estoque-painel" aria-label="Operações de estoque"><nav class="inova-estoque-grupos" aria-label="Menus de estoque">'+
+   '<div>'+botao('Produção','data-estoque-pagina aria-pressed="false"')+'</div>'+
    grupos.map(([nome,paginas],i)=>'<div>'+botao(nome,'data-estoque-grupo aria-expanded="false" aria-controls="inova-estoque-grupo-'+i+'"')+
     '<div id="inova-estoque-grupo-'+i+'" class="inova-estoque-submenu" hidden>'+paginas.map(pagina=>botao(pagina,'data-estoque-pagina aria-pressed="false"')).join('')+'</div></div>').join('')+
    '</nav></section></div><section data-estoque-tela hidden>'+botao('Voltar ao menu do estoque','data-estoque-voltar')+'<div data-estoque-operacao></div></section>';
+  const navOperacoes=host.querySelector('.inova-estoque-grupos');
+  Object.assign(navOperacoes.style,{display:'flex',flexWrap:'wrap',alignItems:'flex-start',gap:'8px'});
   const navCategorias=host.querySelector('.inova-estoque-nav');
   Object.assign(navCategorias.style,{display:'grid',gridTemplateColumns:'repeat(9,minmax(86px,1fr))',overflowX:'auto',alignItems:'stretch'});
   for(const controle of navCategorias.querySelectorAll('button')){
