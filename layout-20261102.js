@@ -207,7 +207,7 @@
   if (inovaPanel.hidden || !inovaPanel.classList.contains('active')) return;
   const version = ++versaoIndicadores;
   const current = () => version === versaoIndicadores && !inovaPanel.hidden && inovaPanel.classList.contains('active');
-  import('./inova-fachada/areas-testes.js?v=20261201-ajuste-estoque')
+  import('./inova-fachada/areas-testes.js?v=20261204-estoque-geral')
    .then(({atualizarIndicadoresAdm,atualizarAlertasCompras}) => {
     if(current()) return Promise.all([
      atualizarIndicadoresAdm(inovaPanel,window.itopAuthClient,simulacao,current),
@@ -277,7 +277,7 @@
   if (['documentos','compras','estoque','cadastros','adm'].includes(id)) {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
-   import('./inova-fachada/areas-testes.js?v=20261201-ajuste-estoque')
+   import('./inova-fachada/areas-testes.js?v=20261204-estoque-geral')
     .then(({ mountInovaAreas }) => {
      if (current()) mountInovaAreas(inovaPanel, id, window.itopAuthClient, current, simulacao, rascunho);
     })
@@ -286,7 +286,7 @@
   if (id === 'entrega') {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
-   import('./inova-fachada/entrega.js?v=20261202-resumo-lilas')
+   import('./inova-fachada/entrega.js?v=20261204-confirmar-remessas')
     .then(({montarEntrega}) => { if (current()) montarEntrega(inovaPanel, window.itopAuthClient, current, simulacao); })
     .catch(() => { if (current()) empty.textContent = 'Não foi possível abrir Entrega.'; });
   }

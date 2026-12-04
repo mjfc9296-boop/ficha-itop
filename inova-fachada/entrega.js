@@ -235,6 +235,7 @@ export function montarEntrega(painel,client,atual,teste) {
      (i===remessas.length-1 && remessas.length<3?botao('+','data-nova-remessa aria-label="Adicionar '+nomeRemessa(i+1)+'"'):'')+
      '</span></legend>'+
      '<label>Data de entrega<input type="date" data-data-remessa="'+i+'" value="'+esc(r.data_entrega)+'"></label>'+
+     '<label><input type="checkbox" data-confirmar-remessa="'+i+'"'+(r.entregue===true?' checked':'')+'> Entrega confirmada</label>'+
      (i>0?botao('Remover','data-remover="'+i+'" aria-label="Remover '+nome+'"'):'')+
      '<ul>'+listar(Object.entries(r.quantidades).filter(([,qtd])=>qtd>0).map(([codigo,quantidade])=>
       ({codigo,quantidade,descricao:materiais.find(m=>m.codigo===codigo)?.descricao || 'Produto fora da venda'})))+'</ul></fieldset>';
@@ -242,6 +243,7 @@ export function montarEntrega(painel,client,atual,teste) {
    mostrarResumo();
   }
   corpoRemessas.addEventListener('input',e=>{
+   if(e.target.dataset.confirmarRemessa!==undefined)remessas[Number(e.target.dataset.confirmarRemessa)].entregue=e.target.checked;
    if(e.target.dataset.dataRemessa!==undefined)remessas[Number(e.target.dataset.dataRemessa)].data_entrega=e.target.value;
   });
   corpoRemessas.addEventListener('click',e=>{
@@ -338,7 +340,9 @@ export function montarEntrega(painel,client,atual,teste) {
    const erroRemessas=mostrarResumo();
    if(erroRemessas)throw Error(erroRemessas);
    for(const [i,r] of remessas.entries()){
-    if(Object.values(r.quantidades).some(v=>v>0) && !r.data_entrega && !r.legadaSemData)
+    const temQuantidade=Object.values(r.quantidades).some(v=>v>0);
+    if(r.entregue && (!temQuantidade || !r.data_entrega))throw Error('Informe data e materiais antes de confirmar a '+nomeRemessa(i).toLowerCase()+'.');
+    if(temQuantidade && !r.data_entrega && !r.legadaSemData)
      throw Error('Informe a data de entrega da '+nomeRemessa(i).toLowerCase()+'.');
    }
    const arquivosNovos=Object.keys(grupos).flatMap(grupo=>[...campos[grupo].files].map(file=>({grupo,file})));
@@ -346,7 +350,7 @@ export function montarEntrega(painel,client,atual,teste) {
     throw Error('Anexe PDFs ou imagens válidas com até 20 MB cada. Fotos aceitam somente imagens.');
    return {dados:{...dados,materiais,anexos:d.anexos.slice(),
     remessas:remessas.slice(0,remessas.findLastIndex(r=>r.data_entrega || Object.values(r.quantidades).some(v=>v>0))+1)
-     .map(r=>({tipo:r.tipo,data_entrega:r.data_entrega || '',quantidades:{...r.quantidades}}))},arquivosNovos};
+     .map(r=>({tipo:r.tipo,data_entrega:r.data_entrega || '',entregue:r.entregue===true,quantidades:{...r.quantidades}}))},arquivosNovos};
   }
   q('[data-pdf]').onclick=()=>{
    if(gravando || !form.reportValidity())return;

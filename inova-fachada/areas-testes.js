@@ -1,5 +1,22 @@
 
 const categoriasEstoque = [["Produto acabado","PA - PRODUTO ACABADO"],["Mercadoria para revenda","REV - MERCADORIA P/ REVENDA"],["Matéria-prima","MP - MATÉRIA PRIMA"],["Embalagem","EMB - EMBALAGEM"],["Material de consumo","MC - MATERIAL DE CONSUMO"],["EPI","EPI - EQUIPAM PROT INDIV"],["Ativo imobilizado","IMO - ATIVO IMOBILIZADO"]];
+const ordemEstoque = ['01','02','03','04','12','13','10','11','05','06','07','08'];
+const tamanhosBlocos = {'01':10,'02':13,'03':15,'04':20};
+const ordemGeral = codigo => ordemEstoque.includes(codigo) ? ordemEstoque.indexOf(codigo) : ordemEstoque.length;
+
+function blocosPendentes(vendas) {
+ return vendas.flatMap(({dados = {}}, venda) => {
+  const materiais = (dados.materiais || []).filter(m => tamanhosBlocos[m.codigo]);
+  return materiais.flatMap(({codigo,quantidade}) => {
+   const pedido = Number(quantidade);
+   const entregue = (dados.remessas || []).filter(r => r.entregue === true)
+    .reduce((total,r) => total + (Number(r.quantidades?.[codigo]) || 0),0);
+   const falta = pedido - entregue;
+   return falta > 0 ? [{venda,cliente:dados.empresa || '—',pedido,tamanho:tamanhosBlocos[codigo],entregue,falta}] : [];
+  });
+ });
+}
+
 const tipos = categoriasEstoque.map(([tipo]) => tipo);
 const tiposAntigos = {EPS:'Matéria-prima',Insumos:'Material de consumo',Patrimonial:'Ativo imobilizado'};
 const categoria = tipo => tiposAntigos[tipo] || tipo;
@@ -651,7 +668,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    finally{enviar.disabled=false;}
   });
  }
- async function estoqueMinimo(extra, categoria, titulo) {
+ async function estoqueMinimo(extra, categoria, titulo, geral = false) {
   extra.innerHTML='<h2>'+(titulo || (categoria ? 'Itens de '+categoria : 'Estoque mínimo'))+'</h2><p role="status">Carregando…</p><div class="inova-lista-sc"></div>';
   const mensagem=extra.querySelector('p'), destino=extra.querySelector('.inova-lista-sc');
   try{
@@ -660,9 +677,9 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    mensagem.textContent=rows.length?'':'Nenhum produto cadastrado.';
    if(!rows.length)return;
    const t=document.createElement('table');t.className='inova-tabela-sc inova-tabela-estoque';
-   t.innerHTML='<thead><tr>'+['SKU','Descrição','Tipo','Físico','Reservado','Disponível','Mínimo','Situação','Ações'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody></tbody>';
+   t.innerHTML='<thead><tr>'+['SKU','Descrição','Tipo','Físico',...(area==='estoque'?[]:['Reservado','Disponível']),'Mínimo','Situação','Ações'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody></tbody>';
    const fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
-   rows.slice().sort((a,b)=>Number(abaixoMinimo(b))-Number(abaixoMinimo(a))||a.codigo.localeCompare(b.codigo)).forEach(p=>{
+   rows.sort((a,b)=>(geral ? ordemGeral(a.codigo)-ordemGeral(b.codigo) : Number(abaixoMinimo(b))-Number(abaixoMinimo(a))) || a.codigo.localeCompare(b.codigo)).forEach(p=>{
     const tr=t.tBodies[0].insertRow();
     for(const value of [p.codigo,p.descricao])tr.insertCell().textContent=value;
     const sigla=classeEstoque(p);
@@ -674,18 +691,18 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
      input.value=p[key]??'';input.required=key!=='minimo';input.setAttribute('aria-label',label+' · '+p.codigo);
      tr.insertCell().append(input);return input;
     };
-    const fisico=number('fisico','Físico'), reservado=number('reservado','Reservado'), disponivel=tr.insertCell();
+    const fisico=number('fisico','Físico'), reservado=area==='estoque'?null:number('reservado','Reservado'), disponivel=reservado?tr.insertCell():null;
     const minimo=number('minimo','Mínimo'), situacao=tr.insertCell();
     const resumo=()=>{
-     disponivel.textContent=fmt.format(p.fisico-p.reservado);
+     if(disponivel)disponivel.textContent=fmt.format(p.fisico-p.reservado);
      situacao.textContent=abaixoMinimo(p)?'Alerta de compra':p.minimo===null?'Mínimo a definir':'Estoque OK';
      situacao.classList.toggle('inova-alerta-compra',abaixoMinimo(p));
     };
     resumo();
     const salvar=document.createElement('button');salvar.className='inova-controle';salvar.type='button';salvar.textContent='Salvar saldo';
     salvar.addEventListener('click',async()=>{
-     if(salvar.disabled || ![fisico,reservado,minimo].every(input=>input.reportValidity()))return;
-     const valores={fisico:Number(fisico.value),reservado:Number(reservado.value),minimo:minimo.value===''?null:Number(minimo.value)};
+     if(salvar.disabled || ![fisico,reservado,minimo].filter(Boolean).every(input=>input.reportValidity()))return;
+     const valores={fisico:Number(fisico.value),...(reservado?{reservado:Number(reservado.value)}:{}),minimo:minimo.value===''?null:Number(minimo.value)};
      salvar.disabled=true;
      try{
       if(!teste){
@@ -706,6 +723,63 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   }catch{mensagem.textContent='Não foi possível carregar o estoque mínimo.';}
  }
 
+ async function entregasPendentes(destino) {
+  destino.innerHTML='<h2>Entregas pendentes</h2><p role="status">Carregando…</p><div class="inova-lista-sc"></div>';
+  const status=destino.querySelector('p'), lista=destino.querySelector('.inova-lista-sc');
+  try {
+   const vendas=teste ? (teste.entregas || []) : [];
+   if(!teste) {
+    for(let inicio=0; ; inicio+=200) {
+     const {data,error}=await client.from('inova_testes_entregas').select('dados')
+      .order('criado_em',{ascending:false}).order('id',{ascending:false}).range(inicio,inicio+199);
+     if(error)throw error;
+     if(!isCurrent() || !lista.isConnected)return;
+     vendas.push(...data);
+     if(data.length<200)break;
+    }
+   }
+   const linhas=blocosPendentes(vendas);
+   const totais=new Map(Object.values(tamanhosBlocos).map(tamanho=>[tamanho,0]));
+   for(const linha of linhas)totais.set(linha.tamanho,totais.get(linha.tamanho)+linha.falta);
+   const fmt=new Intl.NumberFormat('pt-BR');
+   const resumo=document.createElement('p');
+   resumo.textContent='Falta entregar · '+[...totais].map(([tamanho,falta])=>'Bloco de '+tamanho+' cm: '+fmt.format(falta)+' un.').join(' · ');
+   lista.before(resumo);
+   status.textContent=linhas.length?'O saldo baixa quando a remessa é confirmada na aba Entrega.':'Nenhum bloco pendente de entrega.';
+   if(!linhas.length)return;
+   const tabela=document.createElement('table');
+   tabela.className='inova-tabela-sc';
+   tabela.innerHTML='<thead><tr>'+['Cliente','Quantidade','Tamanho','Entregue','Falta','Total do pedido em aberto'].map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody></tbody>';
+   const pedidos=new Map();
+   for(const linha of linhas){
+    if(!pedidos.has(linha.venda))pedidos.set(linha.venda,[]);
+    pedidos.get(linha.venda).push(linha);
+   }
+   const mostrados=new Set();
+   for(const {venda,cliente,pedido,tamanho,entregue,falta} of linhas){
+    const row=tabela.tBodies[0].insertRow();
+    for(const valor of [cliente,fmt.format(pedido),tamanho+' cm',fmt.format(entregue),fmt.format(falta)])row.insertCell().textContent=valor;
+    if(!mostrados.has(venda)){
+     mostrados.add(venda);
+     const itens=pedidos.get(venda);
+     const celula=row.insertCell();
+     celula.rowSpan=itens.length;
+     celula.textContent=fmt.format(itens.reduce((soma,item)=>soma+item.falta,0));
+    }
+   }
+   const total=tabela.createTFoot().insertRow();
+   const titulo=document.createElement('th');
+   titulo.scope='row';
+   titulo.colSpan=5;
+   titulo.textContent='Total pendente';
+   total.append(titulo);
+   total.insertCell().textContent=fmt.format(linhas.reduce((soma,linha)=>soma+linha.falta,0))+' un.';
+   lista.append(tabela);
+  }catch{
+   status.textContent='Não foi possível carregar as entregas pendentes.';
+  }
+ }
+
  if(area==='cadastros') {menusCadastros();return;}
  if(area==='estoque') {
   host.classList.add('inova-estoque-categorias');
@@ -716,16 +790,21 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   ];
   host.innerHTML='<div data-estoque-menu><div class="inova-compras-nav">'+
    botao('Log do estoque','data-estoque-pagina')+'</div><section class="inova-estoque-painel" aria-label="Categorias de estoque"><nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
-   categoriasEstoque
+   [['Estoque geral','Estoque geral'],...categoriasEstoque,['Entregas pendentes','Entregas pendentes']]
      .map(([tipo,rotulo])=>{
-     const [sigla,nome]=rotulo.split(' - ');
-     return botao('<span class="inova-estoque-sigla">'+sigla+'</span><span class="inova-estoque-nome">'+nome+'</span>','data-categoria="'+tipo+'" aria-pressed="false"');
+     const nome=rotulo.split(' - ').at(-1);
+     return botao(nome,'data-categoria="'+tipo+'" aria-pressed="false"');
     }).join('')+
    '</nav></section>'+
    '<section class="inova-estoque-painel" aria-label="Operações de estoque"><nav class="inova-estoque-grupos" aria-label="Menus de estoque">'+
    grupos.map(([nome,paginas],i)=>'<div>'+botao(nome,'data-estoque-grupo aria-expanded="false" aria-controls="inova-estoque-grupo-'+i+'"')+
     '<div id="inova-estoque-grupo-'+i+'" class="inova-estoque-submenu" hidden>'+paginas.map(pagina=>botao(pagina,'data-estoque-pagina aria-pressed="false"')).join('')+'</div></div>').join('')+
    '</nav></section></div><section data-estoque-tela hidden>'+botao('Voltar ao menu do estoque','data-estoque-voltar')+'<div data-estoque-operacao></div></section>';
+  const navCategorias=host.querySelector('.inova-estoque-nav');
+  Object.assign(navCategorias.style,{display:'grid',gridTemplateColumns:'repeat(9,minmax(86px,1fr))',overflowX:'auto',alignItems:'stretch'});
+  for(const controle of navCategorias.querySelectorAll('button')){
+   Object.assign(controle.style,{minWidth:'0',width:'100%',height:'46px',padding:'4px',fontSize:'12px',lineHeight:'1.15'});
+  }
   const menuEstoque=host.querySelector('[data-estoque-menu]');
   const tela=host.querySelector('[data-estoque-tela]');
   const voltar=host.querySelector('[data-estoque-voltar]');
@@ -788,6 +867,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    for(const pagina of paginas)pagina.setAttribute('aria-pressed','false');
    for(const control of categorias)control.setAttribute('aria-pressed',String(control===b));
    const conteudo=abrirTela(b);
+   if(tipo==='Estoque geral')return void estoqueMinimo(conteudo,undefined,tipo,true);
+   if(tipo==='Entregas pendentes')return void entregasPendentes(conteudo);
    conteudo.innerHTML='<div class="inova-compras-nav" aria-label="Cadastros de '+tipo+'">'+
     botao('Itens cadastrados','data-estoque-itens aria-pressed="true"')+
     botao('Novo cadastro','data-estoque-novo aria-pressed="false"')+'</div><div data-estoque-sub></div>';
