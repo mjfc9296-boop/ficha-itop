@@ -19,6 +19,7 @@ export function abrirDocumentosEmpresa(painel, client) {
   botao.type = 'button';
   botao.className = 'inova-controle';
   botao.textContent = titulo + ' · Baixar';
+  botao.disabled = true;
   botao.addEventListener('click', async () => {
    botao.disabled = true;
    status.textContent = 'Carregando documento…';
@@ -66,6 +67,7 @@ export function abrirDocumentosEmpresa(painel, client) {
     const {error} = await client.storage.from('inova-documentos-empresa').upload(arquivo, file, {contentType:mime, upsert:false});
     if (error) throw error;
     envio.hidden = true;
+    botao.disabled = false;
     status.textContent = 'Documento salvo.';
    } catch {
     status.textContent = 'Não foi possível enviar. Confira o acesso de administrador ou se o documento já está salvo.';
@@ -85,9 +87,14 @@ export function abrirDocumentosEmpresa(painel, client) {
   try {
    const {data, error} = await client.storage.from('inova-documentos-empresa').list();
    if (error) throw error;
-   for (const {name} of data) {
-    const controle = controles.get(name);
-    if (controle) controle.envio.hidden = true;
+   const arquivos = new Set(data.map(({name}) => name));
+   for (const [arquivo, controle] of controles) {
+    if (!arquivos.has(arquivo)) continue;
+    controle.envio.hidden = true;
+    controle.botao.disabled = false;
+   }
+   if (!arquivos.size && ![...controles.values()].some(({envio}) => envio.hidden)) {
+    status.textContent = 'Nenhum documento salvo. Use Enviar ao lado do documento.';
    }
   } catch {
    status.textContent = 'Não foi possível consultar os documentos.';
