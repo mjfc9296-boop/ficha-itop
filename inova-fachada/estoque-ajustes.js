@@ -36,7 +36,7 @@ function simular(teste, catalogo, args) {
  registrar(produto,args.p_tipo,saldo,args.p_valor,args.p_observacao);
 }
 
-export async function montarAjustes(destino, client, produtos, teste, abrirFormulario) {
+export async function montarAjustes(destino, client, produtos, teste, abrirFormulario, producao = false) {
  destino.innerHTML = `
  <style>
   #inova-blocos .inova-ajustes {display:grid;gap:8px;font-size:12px}
@@ -56,9 +56,9 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
  </style>
  <section class="inova-ajustes">
  <div class="inova-ajustes-barra">
-  <h2>Log do estoque</h2>
-  <button class="inova-controle" type="button" data-ajuste>+ Ajuste manual</button>
-  <label>Tipo <select data-filtro><option value="">Todos</option></select></label>
+  <h2>${producao ? 'Produção' : 'Log do estoque'}</h2>
+  <button class="inova-controle" type="button" data-ajuste >${producao ? '+ Registrar produção' : '+ Ajuste manual'}</button>
+  <label ${producao ? 'hidden' : ''}>Tipo <select data-filtro><option value="">Todos</option></select></label>
  </div>
  <p role="status" data-log-status></p>
  <div class="inova-ajustes-tabela"></div>
@@ -66,13 +66,13 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
   <button class="inova-controle" type="button" data-anterior>Anterior</button>
   <button class="inova-controle" type="button" data-proxima>Próxima</button>
  </div>
- <dialog aria-label="Ajuste Manual de Estoque">
+ <dialog aria-label="${producao ? 'Registrar produção' : 'Ajuste Manual de Estoque'}">
   <form>
-   <h2>Ajuste Manual de Estoque</h2>
+   <h2>${producao ? 'Registrar produção' : 'Ajuste Manual de Estoque'}</h2>
    <label>Buscar produto <input type="search" name="buscar" placeholder="SKU ou descrição"></label>
    <label>Produto <select name="codigo" required></select></label>
    <div class="inova-ajustes-dupla">
-    <label>Tipo de movimentação <select name="tipo"><option value="entrada">Entrada</option>
+    <label ${producao ? 'hidden' : ''}>Tipo de movimentação <select name="tipo"><option value="entrada">Entrada</option>
     <option value="saida">Saída</option><option value="inventario">Ajuste de inventário</option></select></label>
     <label><span data-quantidade>Quantidade</span><input name="quantidade" type="number" required min="0.001" max="999999999.999" step="0.001"></label>
    </div>
@@ -101,10 +101,11 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
   try {
    let rows;
    if (teste) {
-    rows = (teste.logEstoque || []).filter(r => !filtro.value || r.tipo === filtro.value).slice(inicio,inicio+pagina+1);
+    rows = (teste.logEstoque || []).filter(r => producao ? r.tipo === 'entrada' && Object.hasOwn(epsPorBloco, r.codigo) : !filtro.value || r.tipo === filtro.value).slice(inicio,inicio+pagina+1);
    } else {
     let busca = client.from('inova_testes_log_estoque').select('*').order('id',{ascending:false});
-    if (filtro.value) busca = busca.eq('tipo',filtro.value);
+    if (producao) busca = busca.eq('tipo','entrada').in('codigo',Object.keys(epsPorBloco));
+    else if (filtro.value) busca = busca.eq('tipo',filtro.value);
     const {data,error} = await busca.range(inicio,inicio+pagina);
     if (error) throw error;
     rows = data;
@@ -158,6 +159,7 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
   const atual = campos.codigo.value;
   const opcoes = [new Option('Selecionar produto','')];
   for (const p of catalogo) {
+   if (producao && !Object.hasOwn(epsPorBloco,p.codigo)) continue;
    const titulo = '['+p.codigo+'] '+p.descricao;
    if (!termo || titulo.toLocaleLowerCase('pt-BR').includes(termo) || p.codigo===atual) opcoes.push(new Option(titulo,p.codigo));
   }
@@ -175,8 +177,9 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
   try {
    catalogo = await produtos();
    preencherProdutos();
-   mensagem.textContent = catalogo.length ? '' : 'Nenhum produto cadastrado.';
-   salvar.disabled = !catalogo.length;
+   const temProdutos = campos.codigo.options.length > 1;
+   mensagem.textContent = temProdutos ? '' : 'Nenhum produto cadastrado.';
+   salvar.disabled = !temProdutos;
   } catch {
    mensagem.textContent = 'Não foi possível carregar os produtos. Feche e abra o ajuste para tentar de novo.';
   }
@@ -207,7 +210,8 @@ export async function montarAjustes(destino, client, produtos, teste, abrirFormu
    }
    dialog.close();
    filtro.value=''; inicio=0;
-   void carregarLog(teste ? 'Ajuste registrado na simulação.' : 'Ajuste registrado.');
+   const confirmado = producao ? 'Produção registrada' : 'Ajuste registrado';
+   void carregarLog(confirmado + (teste ? ' na simulação.' : '.'));
   } catch(error) {
    mensagem.textContent = error.message;
   } finally {salvar.disabled = cancelar.disabled = false;}

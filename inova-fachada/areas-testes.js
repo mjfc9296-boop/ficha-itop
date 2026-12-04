@@ -59,7 +59,7 @@ const cotacao = (pedido,i) => '<fieldset><legend>Pedido ' + pedido + ' · Cotaç
 
 export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho) {
  const box = panel.querySelector('.inova-quadro');
- if (!['documentos','compras','estoque','cadastros','adm'].includes(area)) return;
+ if (!['documentos','compras','estoque','producao','cadastros','adm'].includes(area)) return;
  box.querySelector('.inova-vazio').hidden = true;
  const host = document.createElement('div');
  host.className = 'inova-area';
@@ -783,6 +783,14 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
   }
  }
 
+ function montarMovimentacoes(destino, nome) {
+  destino.textContent='Carregando estoque…';
+  import('./estoque-ajustes.js?v=2').then(({montarAjustes})=>{
+   if(isCurrent() && destino.isConnected) return montarAjustes(destino,client,produtos,teste,nome==='Ajuste manual',nome==='Produção');
+  }).catch(()=>{destino.textContent='Não foi possível abrir as movimentações.';});
+ }
+
+ if(area==='producao') {montarMovimentacoes(host,'Produção');return;}
  if(area==='cadastros') {menusCadastros();return;}
  if(area==='estoque') {
   host.classList.add('inova-estoque-categorias');
@@ -792,7 +800,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    ['Saldo',['Locais']]
   ];
   host.innerHTML='<div data-estoque-menu><div class="inova-compras-nav">'+
-   botao('Log do estoque','data-estoque-pagina')+'</div><section class="inova-estoque-painel" aria-label="Categorias de estoque"><nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
+   botao('Log do estoque','data-estoque-pagina')+botao('Produção','data-estoque-pagina')+'</div><section class="inova-estoque-painel" aria-label="Categorias de estoque"><nav class="inova-estoque-nav" aria-label="Categorias de estoque">'+
    [['Estoque geral','Estoque geral'],...categoriasEstoque,['Entregas pendentes','Entregas pendentes']]
      .map(([tipo,rotulo])=>{
      const nome=rotulo.split(' - ').at(-1);
@@ -841,11 +849,8 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    for(const b of paginas)b.setAttribute('aria-pressed',String(b===pagina));
    const destino=abrirTela(pagina);
    const nome=pagina.textContent.trim();
-   if(nome==='Ajuste manual' || nome==='Log do estoque'){
-    destino.textContent='Carregando estoque…';
-    import('./estoque-ajustes.js?v=1').then(({montarAjustes})=>{
-     if(isCurrent() && destino.isConnected) return montarAjustes(destino,client,produtos,teste,nome==='Ajuste manual');
-    }).catch(()=>{destino.textContent='Não foi possível abrir as movimentações.';});
+   if(['Ajuste manual','Log do estoque','Produção'].includes(nome)){
+    montarMovimentacoes(destino,nome);
     return;
    }
    if(nome==='Testes'){
