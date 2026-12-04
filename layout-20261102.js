@@ -181,7 +181,7 @@
   '<svg class="inova-icone" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' +
   inovaIconPaths[inovaAreas.findIndex(([key]) => key === id)] + '"/></svg><span>' + label + '</span>' + (id === 'adm' ? '<span class="inova-adm-badge" aria-live="polite"></span>' : id === 'compras' ? '<span class="inova-alerta-decisao" data-alerta-compras="todos" hidden></span>' : '') + '</button>';
  inovaPanel.innerHTML =
-  '<div class="inova-topo"><div class="inova-marca"><span class="inova-logo"><img src="inova-fachada/topos/inova-blocos.webp" alt="Inova Blocos"></span></div>' +
+  '<div class="inova-topo"><div class="inova-marca"><button type="button" class="inova-logo" data-documentos-empresa aria-haspopup="dialog" aria-label="Documentos da empresa — Inova Blocos" title="Documentos da empresa" style="border:0;padding:0;background:transparent;cursor:pointer"><img src="inova-fachada/topos/inova-blocos.webp" alt=""></button></div>' +
   '<span class="inova-topo-titulo">FLUXO EFICIENTE</span><img class="inova-topo-area" src="inova-fachada/topos/inicio.webp" alt=""><span class="inova-topo-entrega" hidden>Entrega</span></div>' +
   '<nav class="inova-menu" aria-label="Áreas do Inova Blocos">' + inovaAreas.map(inovaButton).join('') + '</nav>' +
   '<div class="inova-conteudo"><header class="inova-tarja"><h1 class="inova-tarja-nome">Visão geral</h1></header><div class="inova-painel-rolagem"><div class="inova-barra-controles"><div class="inova-atalhos">' +
@@ -193,6 +193,21 @@
   band.style.setProperty('-webkit-text-fill-color', '#fff', 'important');
  }
  main.querySelector('.itop-work-content').append(inovaPanel);
+ const logoDocumentos = inovaPanel.querySelector('[data-documentos-empresa]');
+ logoDocumentos.addEventListener('click', async () => {
+  logoDocumentos.disabled = true;
+  try {
+   const {abrirDocumentosEmpresa} = await import('./inova-fachada/documentos-empresa.js?v=1');
+   if (!inovaPanel.hidden && inovaPanel.classList.contains('active')) {
+    abrirDocumentosEmpresa(inovaPanel, window.itopAuthClient);
+   }
+  } catch {
+   window.alert('Não foi possível abrir os documentos da empresa.');
+  } finally {
+   logoDocumentos.disabled = false;
+  }
+ });
+
  const topoEntrega = inovaPanel.querySelector('.inova-topo-entrega');
  const imagemTopoArea = inovaPanel.querySelector('.inova-topo-area');
  const inovaTarja = inovaPanel.querySelector('.inova-tarja');
