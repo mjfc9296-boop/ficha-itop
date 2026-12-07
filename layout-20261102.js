@@ -205,7 +205,7 @@
   '<nav class="inova-menu" aria-label="Áreas do Inova Blocos">' + inovaAreas.map(inovaButton).join('') + '</nav>' +
   '<div class="inova-conteudo"><header class="inova-tarja"><h1 class="inova-tarja-nome">Visão geral</h1></header><div class="inova-painel-rolagem"><div class="inova-barra-controles"><div class="inova-atalhos">' +
   inovaAreas.filter(([id]) => ['comercial', 'estoque', 'compras', 'producao', 'cadastros'].includes(id)).map(inovaButton).join('') +
-  '</div><div class="inova-topo-acoes"><button class="inova-controle" type="button" data-inova-teste aria-pressed="false">Teste</button><button class="inova-controle" type="button" data-entrega-voltar hidden>Voltar às entregas</button><button class="inova-controle" type="button" data-inova-voltar>Voltar para ITOP</button></div></div><section class="inova-quadro">' +
+  '</div><div class="inova-topo-acoes"><button class="inova-controle" type="button" data-inova-laudos aria-expanded="false" aria-controls="inova-adm-laudos" hidden>Testes</button><button class="inova-controle" type="button" data-inova-teste aria-pressed="false">Teste</button><button class="inova-controle" type="button" data-entrega-voltar hidden>Voltar às entregas</button><button class="inova-controle" type="button" data-inova-voltar>Voltar para ITOP</button></div></div><section class="inova-quadro">' +
   '<p class="inova-vazio">Nenhum conteúdo nesta área.</p></section></div></div>';
  for (const band of inovaPanel.querySelectorAll('.inova-topo,.inova-tarja')) {
   band.style.setProperty('color', '#fff', 'important');
@@ -281,6 +281,7 @@
   const {form,teste}=event.detail;
   if(rascunhosCotacao.get(teste)?.form===form)rascunhosCotacao.delete(teste);
  });
+ const laudosBotao = inovaPanel.querySelector('[data-inova-laudos]');
  const testeBotao = inovaPanel.querySelector('[data-inova-teste]');
  function encerrarTeste() {
   versaoIndicadores++;
@@ -299,6 +300,9 @@
   if (areaAtual !== id) painelRolagem.scrollTop = 0;
   acoesTopo.querySelector('[data-entrega-voltar]').hidden = true;
   areaAtual = id;
+  laudosBotao.hidden = id !== 'adm' || !!simulacao;
+  laudosBotao.setAttribute('aria-expanded','false');
+  inovaPanel.querySelector('#inova-adm-laudos')?.remove();
   alinharTarjaEstoque.disconnect();
   inovaPanel.classList.toggle('inova-estoque-aberto',id === 'estoque');
   inovaPanel.classList.toggle('inova-cadastros-aberto',id === 'cadastros');
@@ -359,6 +363,29 @@
    encerrarTeste();
    showInovaArea('inicio');
    switchModule('sondagem');
+  } else if (control === laudosBotao && areaAtual === 'adm' && !simulacao && !inovaPanel.hidden) {
+   const painel = inovaPanel.querySelector('#inova-adm-laudos');
+   if (painel) {
+    painel.remove();
+    laudosBotao.setAttribute('aria-expanded','false');
+    return;
+   }
+   const destino = document.createElement('div');
+   destino.id = 'inova-adm-laudos';
+   destino.className = 'inova-area inova-adm-laudos';
+   destino.textContent = 'Carregando testes e análises…';
+   painelRolagem.prepend(destino);
+   painelRolagem.scrollTop = 0;
+   laudosBotao.setAttribute('aria-expanded','true');
+   import('./inova-fachada/laudos-laboratorio.js?v=4')
+    .then(({montarLaudos}) => {
+     if (destino.isConnected && !inovaPanel.hidden) {
+      return montarLaudos(destino, window.itopAuthClient, {noAdm:true});
+     }
+    })
+    .catch(() => {
+     if (destino.isConnected) destino.textContent = 'Não foi possível abrir os testes e análises.';
+    });
   } else if (control?.hasAttribute('data-inova-teste')) {
    const cotacao=capturarCotacao();
    if(cotacao?.form.querySelector('[type=submit]:disabled'))return;
@@ -393,6 +420,7 @@
   encerrarTeste();
   inovaAreaVersion += 1;
   inovaPanel.querySelector('.inova-area')?.remove();
+  inovaPanel.querySelector('#inova-adm-laudos')?.remove();
   inovaAccessCheck += 1;
   if (inovaPanel.classList.contains('active')) switchModule('sondagem');
   inovaTab.hidden = inovaPanel.hidden = true;

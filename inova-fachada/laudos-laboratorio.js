@@ -10,7 +10,7 @@ function competencia(titulo) {
 
 const limiteBytes = 50 * 1024 * 1024;
 
-export async function montarLaudos(destino, client) {
+export async function montarLaudos(destino, client, {noAdm = false} = {}) {
  const arquivos = client.storage.from(bucket);
  destino.innerHTML = `
   <style>
@@ -25,11 +25,11 @@ export async function montarLaudos(destino, client) {
    .inova-laudos-lista img { display:block; width:100%; height:100%; object-fit:contain; }
   </style>
   <section class="inova-laudos">
-   <h2>Testes de laboratório</h2>
+   <h2>${noAdm ? 'Testes e análises' : 'Testes de laboratório'}</h2>
    <form>
     <label>PDF do laudo <input name="pdf" type="file" accept="application/pdf,.pdf" required></label>
-    <label>Imagem da capa <input name="capa" type="file" accept="image/jpeg,image/png,image/webp" required></label>
-    <button type="submit" class="inova-controle">Adicionar laudo</button>
+    <label>Imagem da capa${noAdm ? ' (opcional)' : ''} <input name="capa" type="file" accept="image/jpeg,image/png,image/webp"${noAdm ? '' : ' required'}></label>
+    <button type="submit" class="inova-controle">${noAdm ? 'Enviar PDF' : 'Adicionar laudo'}</button>
    </form>
    <p role="status"></p>
    <div class="inova-laudos-lista"></div>
@@ -91,10 +91,12 @@ export async function montarLaudos(destino, client) {
   if (botao.disabled) return;
   const pdf = form.elements.pdf.files[0];
   const capa = form.elements.capa.files[0];
-  if (!pdf || !capa) return;
-  if (!/\.pdf$/i.test(pdf.name) || !capasAceitas.includes(capa.type)
-      || pdf.size > limiteBytes || capa.size > limiteBytes) {
-   status.textContent = 'Selecione um PDF e uma capa JPG, PNG ou WebP de até 50 MB cada.';
+  if (!pdf || (!capa && !noAdm)) return;
+  if (!/\.pdf$/i.test(pdf.name) || pdf.size > limiteBytes
+      || (capa && (!capasAceitas.includes(capa.type) || capa.size > limiteBytes))) {
+   status.textContent = noAdm
+    ? 'Selecione um PDF de até 50 MB. Se adicionar uma capa, use JPG, PNG ou WebP de até 50 MB.'
+    : 'Selecione um PDF e uma capa JPG, PNG ou WebP de até 50 MB cada.';
    return;
   }
   botao.disabled = true;
@@ -107,12 +109,15 @@ export async function montarLaudos(destino, client) {
    const titulo = pdf.name.slice(0, -4).normalize('NFD').replace(/\p{M}/gu, '')
     .replace(/[^a-zA-Z0-9-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 120) || 'Laudo';
    const nome = Date.now() + '-' + crypto.randomUUID() + '-' + titulo + '.pdf';
-   const imagem = await arquivos.upload('capas/' + nome, capa, {contentType:capa.type});
-   if (imagem.error) throw imagem.error;
+   if (capa) {
+    const imagem = await arquivos.upload('capas/' + nome, capa, {contentType:capa.type});
+    if (imagem.error) throw imagem.error;
+   }
    const laudo = await arquivos.upload('pdfs/' + nome, pdf, {contentType:'application/pdf'});
    if (laudo.error) throw laudo.error;
    form.reset();
    await carregar();
+   if (noAdm && !status.textContent) status.textContent = 'PDF enviado.';
   } catch {
    status.textContent = 'Não foi possível salvar o laudo. Tente novamente.';
   } finally {
