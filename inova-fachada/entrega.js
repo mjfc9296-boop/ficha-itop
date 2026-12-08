@@ -6,6 +6,7 @@ const esc = valor => String(valor ?? '').replace(/[&<>"']/g, ch=>({'&':'&amp;','
 const dataBR = data => data?.split('-').reverse().join('/') || '—';
 const formatarCnpj = valor => (valor || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
 const botao = (texto, attrs='')=>'<button class="inova-controle" type="button" '+attrs+'>'+texto+'</button>';
+const lixeira = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg>';
 const ehMaterial = descricao => /^(?:blocos?|espa[cç]ador(?:es)?)\b/i.test(descricao.trim());
 const imagens = Object.keys(extensoes).filter(tipo=>tipo.startsWith('image/')).join(',');
 const unidades = new Intl.NumberFormat('pt-BR');
@@ -107,7 +108,7 @@ export function montarEntrega(painel,client,atual,teste) {
  tela.className='inova-area inova-entrega';
  vazio.hidden=true;vazio.after(tela);
  const arquivos=teste?null:client.storage.from(bucket);
- let pagina=0,carga=0;
+ let pagina=0,carga=0,apagando=false;
  const q=seletor=>tela.querySelector(seletor);
  const voltar=painel.querySelector('[data-entrega-voltar]');
  async function listar() {
@@ -126,8 +127,38 @@ export function montarEntrega(painel,client,atual,teste) {
    q('[role=status]').textContent=rows.length?'':'Nenhuma entrega cadastrada.';
    if(rows.length)q('.entrega-tabela').innerHTML='<table class="inova-tabela-sc"><thead><tr><th>Empresa</th><th>CNPJ</th><th>Envio</th><th>Materiais</th><th>Ações</th></tr></thead><tbody>'+
     rows.slice(0,30).map(({dados:d},i)=>'<tr><td>'+esc(d.empresa)+'</td><td>'+esc(formatarCnpj(d.cnpj))+'</td><td>'+esc(dataBR(d.data_envio))+
-     '</td><td>'+d.materiais.length+'</td><td>'+botao('Abrir','data-abrir="'+i+'"')+'</td></tr>').join('')+'</tbody></table>';
+     '</td><td>'+d.materiais.length+'</td><td><div class="entrega-barra">'+
+     botao('Abrir','data-abrir="'+i+'"')+
+     botao(lixeira,'data-apagar="'+i+'" aria-label="Apagar entrega" title="Apagar entrega"')+
+     '</div></td></tr>').join('')+'</tbody></table>';
    for(const b of tela.querySelectorAll('[data-abrir]'))b.onclick=()=>editar(rows[Number(b.dataset.abrir)]);
+   for(const b of tela.querySelectorAll('[data-apagar]')){
+    b.onclick=async ()=>{
+     const registro=rows[Number(b.dataset.apagar)];
+     if(apagando || !window.confirm('Apagar a entrega de '+registro.dados.empresa+'?'))return;
+     apagando=true;
+     b.disabled=true;
+     const status=q('[role=status]');
+     status.textContent='Apagando entrega…';
+     try{
+      if(teste){
+       teste.entregas=teste.entregas.filter(item=>item.id!==registro.id);
+      }else{
+       const {data,error}=await client.from(tabela).delete().eq('id',registro.id).eq('revisao',registro.revisao).select('id');
+       if(error || !data?.length)throw Error('Exclusão não confirmada');
+      }
+      if(atual() && versao===carga){
+       if(pagina && rows.length===1)pagina--;
+       void listar();
+      }
+     }catch{
+      if(atual() && versao===carga)status.textContent='Não foi possível apagar a entrega. Atualize a lista e tente novamente.';
+     }finally{
+      apagando=false;
+      b.disabled=false;
+     }
+    };
+   }
    if(pagina || rows.length>30){
     const nav=document.createElement('div');nav.className='entrega-barra';
     nav.innerHTML=botao('Anterior','data-anterior'+(pagina?'':' disabled'))+botao('Próxima','data-proxima'+(rows.length>30?'':' disabled'));
