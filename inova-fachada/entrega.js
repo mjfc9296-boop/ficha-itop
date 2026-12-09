@@ -217,7 +217,8 @@ export function montarEntrega(painel,client,atual,teste) {
    input('descarga_responsavel','Responsável','maxlength="160"')+
    input('descarga_valor','Valor pago (R$)','type="number" min="0" step="0.01" inputmode="decimal"')+
    '<label>'+comprovanteDescarga+'<input type="file" name="descarga" accept="application/pdf,'+imagens+'"></label>'+
-   '</div><ul data-anexos-descarga></ul></fieldset>'+
+   '</div><ul data-anexos-descarga></ul>'+
+   '<label>Observações da descarga (WhatsApp)<textarea name="descarga_observacoes" rows="4">'+esc(d.descarga_observacoes)+'</textarea></label></fieldset>'+
    '<fieldset><legend>Comprovantes, satisfação e fotos</legend><div class="entrega-grade">'+
    Object.entries(grupos).map(([grupo,rotulo])=>'<label>'+rotulo+'<input type="file" name="'+grupo+'" accept="'+
     (grupo==='fotos'?imagens:'application/pdf,'+imagens)+'" '+(['fotos','outros'].includes(grupo)?'multiple':'')+'></label>').join('')+
@@ -417,7 +418,7 @@ export function montarEntrega(painel,client,atual,teste) {
   }
   function coletar() {
    const dados=Object.fromEntries(['empresa','cnpj','endereco','tipo_frete','fretebras','data_envio','satisfacao',
-    'frete_motorista','frete_empresa','descarga_empresa','descarga_responsavel','descarga_valor'].map(k=>[k,campos[k].value.trim()]));
+    'frete_motorista','frete_empresa','descarga_empresa','descarga_responsavel','descarga_valor','descarga_observacoes'].map(k=>[k,campos[k].value.trim()]));
    if(dados.tipo_frete!=='fretebras')dados.fretebras='';
    else if(!dados.fretebras)throw Error('Informe o número do frete da Fretebras.');
    if(dados.tipo_frete!=='outros'){
