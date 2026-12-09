@@ -182,7 +182,7 @@
  const inovaAreas = [
   ['inicio', 'Início'], ['documentos', 'Documentos'], ['compras', 'Compras'],
   ['comercial', 'Comercial'], ['estoque', 'Estoque'], ['producao', 'Produção'],
-  ['servicos', 'Serviços'], ['cadastros', 'Cadastros'], ['adm', 'ADM'], ['entrega', 'Entrega']
+  ['servicos', 'Serviços'], ['cadastros', 'Cadastros'], ['adm', 'ADM'], ['entrega', 'Entrega'], ['merchan', 'Merchan']
  ];
 
  const inovaIconPaths = [
@@ -193,7 +193,8 @@
   'M14 6l4-4 3 3-4 4 1 3-3 3-4-1-6 7-3-3 7-6-1-4 3-3z',
   'M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0z M4 6c0 4 16 4 16 0 M4 12c0 4 16 4 16 0',
   'M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M8 12l3 3 5-6',
-  'M2 5h12v12H2z M14 9h4l4 4v4h-8 M7 17a2 2 0 1 0 0 4 2 2 0 1 0 0-4 M18 17a2 2 0 1 0 0 4 2 2 0 1 0 0-4'
+  'M2 5h12v12H2z M14 9h4l4 4v4h-8 M7 17a2 2 0 1 0 0 4 2 2 0 1 0 0-4 M18 17a2 2 0 1 0 0 4 2 2 0 1 0 0-4',
+  'M3 4h18v12H3z M12 16v5 M8 21h8 M10 7l5 3-5 3z'
  ];
  const inovaButton = ([id, label]) =>
   '<button class="inova-controle" type="button" data-inova-area="' + id + '">' +
@@ -227,7 +228,7 @@
   }
  });
 
- const topoEntrega = inovaPanel.querySelector('.inova-topo-entrega');
+ const topoAreaTexto = inovaPanel.querySelector('.inova-topo-entrega');
  const imagemTopoArea = inovaPanel.querySelector('.inova-topo-area');
  const inovaTarja = inovaPanel.querySelector('.inova-tarja');
  const inovaTarjaNome = inovaTarja.querySelector('.inova-tarja-nome');
@@ -334,6 +335,26 @@
     })
     .catch(() => { if (current()) empty.textContent = 'Não foi possível abrir esta área.'; });
   }
+  if (id === 'merchan') {
+   const area = document.createElement('div');
+   area.className = 'inova-area';
+   area.innerHTML =
+    '<nav class="inova-compras-nav" aria-label="Materiais de Merchan">' +
+    '<button class="inova-controle" type="button" aria-pressed="false" aria-controls="inova-merchan-conteudo">Slides Úteis</button>' +
+    '<button class="inova-controle" type="button" aria-pressed="false" aria-controls="inova-merchan-conteudo">Vídeos Úteis</button></nav>' +
+    '<div id="inova-merchan-conteudo" role="status"></div>';
+   const botoes = area.querySelectorAll('button');
+   const conteudo = area.querySelector('#inova-merchan-conteudo');
+   const mensagens = ['Nenhum slide cadastrado.', 'Nenhum vídeo cadastrado.'];
+   botoes.forEach((botao, indice) => {
+    botao.addEventListener('click', () => {
+     botoes.forEach(item => item.setAttribute('aria-pressed', String(item === botao)));
+     conteudo.textContent = mensagens[indice];
+    });
+   });
+   empty.hidden = true;
+   empty.after(area);
+  }
   if (id === 'entrega') {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
@@ -342,9 +363,11 @@
     .catch(() => { if (current()) empty.textContent = 'Não foi possível abrir Entrega.'; });
   }
   const label = inovaAreas.find(([key]) => key === id)[1];
-  imagemTopoArea.hidden = id === 'entrega';
-  topoEntrega.hidden = id !== 'entrega';
-  if (id !== 'entrega') imagemTopoArea.src = 'inova-fachada/topos/' + id + '.webp';
+  const topoEmTexto = id === 'entrega' || id === 'merchan';
+  imagemTopoArea.hidden = topoEmTexto;
+  topoAreaTexto.hidden = !topoEmTexto;
+  if (topoEmTexto) topoAreaTexto.textContent = label;
+  else imagemTopoArea.src = 'inova-fachada/topos/' + id + '.webp';
   inovaTarjaNome.textContent = id === 'inicio' ? 'Visão geral' : label;
   faixaControles.hidden = id !== 'inicio';
   for (const button of inovaPanel.querySelectorAll('button.inova-controle')) {
