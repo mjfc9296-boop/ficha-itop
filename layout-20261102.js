@@ -174,6 +174,11 @@
   }
  `;
  inovaStyle.textContent += `
+
+  #inova-merchan-conteudo {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px;margin-top:12px;}
+  #inova-merchan-conteudo figure {margin:0;padding:10px;border:1px solid var(--linha);border-radius:10px;background:#fff;}
+  #inova-merchan-conteudo :is(img,video) {display:block;width:100%;height:auto;max-height:420px;object-fit:contain;border-radius:6px;}
+  #inova-merchan-conteudo figcaption {margin-top:8px;color:#24565c;}
   html:has(#inova-blocos.active:not([hidden])) body > header {
    display: none !important;
   }
@@ -342,14 +347,33 @@
     '<nav class="inova-compras-nav" aria-label="Materiais de Merchan">' +
     '<button class="inova-controle" type="button" aria-pressed="false" aria-controls="inova-merchan-conteudo">Slides Úteis</button>' +
     '<button class="inova-controle" type="button" aria-pressed="false" aria-controls="inova-merchan-conteudo">Vídeos Úteis</button></nav>' +
-    '<div id="inova-merchan-conteudo" role="status"></div>';
+    '<div id="inova-merchan-conteudo"></div>';
    const botoes = area.querySelectorAll('button');
    const conteudo = area.querySelector('#inova-merchan-conteudo');
-   const mensagens = ['Nenhum slide cadastrado.', 'Nenhum vídeo cadastrado.'];
+   const materiais = [
+    [
+     ['Cálculo', 'calculo.webp'],
+     ['Capacidade de carregamento', 'capacidade-de-carregamento.webp'],
+     ['Folheto Inova', 'folheto-inova.webp'],
+     ['Comparativo de custo', 'comparativo-de-custo.webp']
+    ],
+    [
+     ['Economia', 'economia.mp4'],
+     ['Tratamento com tela de vidro', 'tratamento-com-tela-de-vidro.mp4']
+    ]
+   ];
    botoes.forEach((botao, indice) => {
     botao.addEventListener('click', () => {
+     if (botao.getAttribute('aria-pressed') === 'true') return;
      botoes.forEach(item => item.setAttribute('aria-pressed', String(item === botao)));
-     conteudo.textContent = mensagens[indice];
+     const videos = indice === 1;
+     conteudo.innerHTML = materiais[indice].map(([titulo, arquivo]) => {
+      const url = 'inova-fachada/merchan/' + arquivo;
+      const midia = videos
+       ? '<video controls playsinline preload="none" aria-label="' + titulo + '" src="' + url + '"></video>'
+       : '<a href="' + url + '" target="_blank" rel="noopener"><img loading="lazy" src="' + url + '" alt="' + titulo + '"></a>';
+      return '<figure>' + midia + '<figcaption>' + titulo + '</figcaption></figure>';
+     }).join('');
     });
    });
    empty.hidden = true;
