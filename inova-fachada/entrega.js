@@ -83,7 +83,9 @@ function gerarPdf(dados) {
  escrever('INOVA BLOCOS | Formulário de entrega',true);
  y+=4;
  for(const [rotulo,valor] of [['Empresa',dados.empresa],['CNPJ',formatarCnpj(dados.cnpj)],['Endereço',dados.endereco],['Tipo de frete',fretes[tipoFrete(dados)]],['Data de envio',dataBR(dados.data_envio)]])escrever(rotulo+': '+(valor || '—'));
- if(dados.propostas?.length)escrever('Propostas comerciais: '+dados.propostas.join(', '));
+ if(dados.documentos_proposta?.length){
+  for(const p of dados.documentos_proposta)escrever([p.comercial && 'Proposta comercial: '+p.comercial,p.venda && 'Proposta de venda: '+p.venda,p.nota && 'Nota fiscal: '+p.nota].filter(Boolean).join(' | '));
+ }else if(dados.propostas?.length)escrever('Propostas comerciais: '+dados.propostas.join(', '));
  if(tipoFrete(dados)==='outros'){
   escrever('Motorista: '+(dados.frete_motorista || '—'));
   escrever('Empresa do frete: '+(dados.frete_empresa || '—'));
@@ -141,7 +143,7 @@ export function montarEntrega(painel,client,atual,teste) {
    const rows=resposta.data;
    q('[role=status]').textContent=rows.length?'':'Nenhuma entrega cadastrada.';
    if(rows.length)q('.entrega-tabela').innerHTML='<table class="inova-tabela-sc"><thead><tr><th>Empresa</th><th>CNPJ</th><th>Envio</th><th>Materiais</th><th>Ações</th></tr></thead><tbody>'+
-    rows.slice(0,30).map(({dados:d},i)=>'<tr><td>'+esc(d.empresa)+'</td><td>'+esc(formatarCnpj(d.cnpj))+'</td><td>'+esc(dataBR(d.data_envio))+
+    rows.slice(0,30).map(({dados:d},i)=>'<tr><td>'+esc(d.empresa || 'Sem empresa')+'</td><td>'+esc(formatarCnpj(d.cnpj))+'</td><td>'+esc(dataBR(d.data_envio))+
      '</td><td>'+d.materiais.length+'</td><td><div class="entrega-barra">'+
      botao('Abrir','data-abrir="'+i+'"')+
      botao(lixeira,'data-apagar="'+i+'" aria-label="Apagar entrega" title="Apagar entrega"')+
@@ -195,16 +197,16 @@ export function montarEntrega(painel,client,atual,teste) {
   voltar.hidden=false;
   voltar.onclick=()=>{if(!gravando)void listar();};
   tela.innerHTML='<style>'+estilos+'</style><h2 class="entrega-titulo">'+(registro?'Ficha de entrega':'Nova entrega')+'</h2><form>'+
-   '<fieldset><legend>Dados do envio</legend><div class="entrega-grade">'+
-   input('empresa','Nome da empresa','required maxlength="160"')+input('cnpj','CNPJ','required maxlength="18" inputmode="numeric"')+
-   input('endereco','Endereço','required maxlength="500"')+
+   '<fieldset><legend>Dados do envio (opcionais)</legend><div class="entrega-grade">'+
+   input('empresa','Nome da empresa','maxlength="160"')+input('cnpj','CNPJ','maxlength="18" inputmode="numeric"')+
+   input('endereco','Endereço','maxlength="500"')+
    '<label>Tipo de frete<select name="tipo_frete">'+Object.entries(fretes).map(([id,nome])=>
     '<option value="'+id+'" '+(id===tipoFrete(d)?'selected':'')+'>'+nome+'</option>').join('')+'</select></label>'+
    '<label data-numero-frete>Número do frete<input name="fretebras" maxlength="240" value="'+esc(d.fretebras)+'"></label>'+
-   input('data_envio','Data de envio','type="date" required')+
+   input('data_envio','Data de envio','type="date"')+
    input('frete_motorista','Motorista','maxlength="160"')+input('frete_empresa','Empresa do frete','maxlength="160"')+
    '</div></fieldset>'+
-   '<fieldset><legend>Propostas comerciais</legend><div class="entrega-grade" data-propostas></div>'+
+   '<fieldset><legend>Propostas comerciais (opcionais)</legend><div data-propostas></div>'+
    botao('+','data-nova-proposta aria-label="Adicionar proposta comercial"')+'</fieldset>'+
    '<div class="entrega-remessas"><fieldset class="entrega-cartao"><legend>'+botao('Venda total','data-materiais="venda"')+'</legend><ul data-selecionados></ul></fieldset>'+
     '<div data-remessas class="entrega-remessas"></div></div>'+
@@ -219,7 +221,7 @@ export function montarEntrega(painel,client,atual,teste) {
    '<label>'+comprovanteDescarga+'<input type="file" name="descarga" accept="application/pdf,'+imagens+'"></label>'+
    '</div><ul data-anexos-descarga></ul>'+
    '<label>Observações da descarga (WhatsApp)<textarea name="descarga_observacoes" rows="4">'+esc(d.descarga_observacoes)+'</textarea></label></fieldset>'+
-   '<fieldset><legend>Comprovantes, satisfação e fotos</legend><div class="entrega-grade">'+
+   '<fieldset><legend>Comprovantes, satisfação e fotos (opcionais)</legend><div class="entrega-grade">'+
    Object.entries(grupos).map(([grupo,rotulo])=>'<label>'+rotulo+'<input type="file" name="'+grupo+'" accept="'+
     (grupo==='fotos'?imagens:'application/pdf,'+imagens)+'" '+(['fotos','outros'].includes(grupo)?'multiple':'')+'></label>').join('')+
    '</div><label>Satisfação do cliente<textarea name="satisfacao" maxlength="1500" rows="3">'+esc(d.satisfacao)+'</textarea></label><ul data-anexos></ul></fieldset>'+
@@ -230,20 +232,24 @@ export function montarEntrega(painel,client,atual,teste) {
    '<div class="entrega-tabela" data-itens-pedido></div>'+botao('Fechar','data-fechar-pedido')+'</dialog>';
   const form=q('form'), campos=form.elements, mensagem=form.querySelector(':scope > [role=status]');
   const propostas=q('[data-propostas]');
-  function adicionarProposta(valor=''){
-   const label=document.createElement('label');
-   label.textContent='Número da proposta comercial';
-   const campo=document.createElement('input');
-   campo.name='proposta_comercial';campo.maxLength=100;campo.value=valor;
-   label.append(campo);propostas.append(label);
-   return campo;
+  function adicionarProposta(item={}){
+   const linha=document.createElement('div');
+   linha.className='entrega-grade';
+   for(const [nome,titulo] of Object.entries({comercial:'Proposta comercial',venda:'Proposta de venda',nota:'Número da nota fiscal'})){
+    const label=document.createElement('label'),campo=document.createElement('input');
+    label.textContent=titulo;
+    campo.name='proposta_'+nome;campo.maxLength=100;campo.value=item[nome] || '';
+    label.append(campo);linha.append(label);
+   }
+   propostas.append(linha);
+   return linha.querySelector('input');
   }
-  (d.propostas?.length?d.propostas:['']).forEach(valor=>adicionarProposta(valor));
+  const anteriores=d.documentos_proposta?.length?d.documentos_proposta:(d.propostas || []).map(comercial=>({comercial}));
+  (anteriores.length?anteriores:[{}]).forEach(adicionarProposta);
   q('[data-nova-proposta]').onclick=()=>adicionarProposta().focus();
   const atualizarFrete=()=>{
    const externo=campos.tipo_frete.value==='fretebras';
    q('[data-numero-frete]').hidden=!externo;
-   campos.fretebras.required=externo;
    const outros=campos.tipo_frete.value==='outros';
    for(const campo of [campos.frete_motorista,campos.frete_empresa]){
     campo.closest('label').hidden=!outros;
@@ -416,24 +422,34 @@ export function montarEntrega(painel,client,atual,teste) {
    item.append(b);
    (a.grupo==='descarga'?q('[data-anexos-descarga]'):anexosSalvos).append(item);
   }
-  function coletar() {
+  function coletar(salvando=false) {
    const dados=Object.fromEntries(['empresa','cnpj','endereco','tipo_frete','fretebras','data_envio','satisfacao',
     'frete_motorista','frete_empresa','descarga_empresa','descarga_responsavel','descarga_valor','descarga_observacoes'].map(k=>[k,campos[k].value.trim()]));
    if(dados.tipo_frete!=='fretebras')dados.fretebras='';
-   else if(!dados.fretebras)throw Error('Informe o número do frete da Fretebras.');
    if(dados.tipo_frete!=='outros'){
     dados.frete_motorista='';
     dados.frete_empresa='';
    }
-   dados.propostas=[...propostas.querySelectorAll('input')].map(campo=>campo.value.trim()).filter(Boolean);
+   dados.documentos_proposta=[...propostas.children].map(linha=>{
+    const [comercial,venda,nota]=[...linha.querySelectorAll('input')].map(c=>c.value.trim());
+    return {comercial,venda,nota};
+   }).filter(p=>p.comercial || p.venda || p.nota);
+   dados.propostas=dados.documentos_proposta.map(p=>p.comercial).filter(Boolean);
    dados.cnpj=dados.cnpj.replace(/\D/g,'');
-   if(!dados.empresa || !dados.endereco || !/^\d{14}$/.test(dados.cnpj))throw Error('Informe empresa, endereço e CNPJ com 14 dígitos.');
+   if(campos.cnpj.value.trim() && !/^\d{14}$/.test(dados.cnpj))throw Error('Preencha os 14 dígitos do CNPJ ou deixe o campo vazio.');
    if(!materiais.length || materiais.length>100)throw Error('Selecione de 1 a 100 materiais com quantidade.');
    const erroRemessas=mostrarResumo();
    if(erroRemessas)throw Error(erroRemessas);
    for(const [i,r] of remessas.entries()){
     const temQuantidade=Object.values(r.quantidades).some(v=>v>0);
-    if(r.entregue && (!temQuantidade || !r.data_entrega))throw Error('Informe data e materiais antes de confirmar a '+nomeRemessa(i).toLowerCase()+'.');
+    if(r.entregue && !temQuantidade){
+     const aviso=nomeRemessa(i)+' sem quantidade. Para confirmar, clique em “'+nomeRemessa(i)+'” e informe os materiais.';
+     if(!salvando)throw Error(aviso);
+     if(!window.confirm(aviso+' Salvar como pendente, sem confirmar essa remessa?'))return null;
+     r.entregue=false;
+     q('[data-confirmar-remessa="'+i+'"]').checked=false;
+    }
+    if(r.entregue && !r.data_entrega)throw Error('Informe a data de entrega da '+nomeRemessa(i).toLowerCase()+'.');
     if(temQuantidade && !r.data_entrega && !r.legadaSemData)
      throw Error('Informe a data de entrega da '+nomeRemessa(i).toLowerCase()+'.');
    }
@@ -457,7 +473,9 @@ export function montarEntrega(painel,client,atual,teste) {
    if(gravando)return;
    const botoes=[...form.querySelectorAll('button')];
    try{
-    const {dados,arquivosNovos}=coletar();
+    const resultado=coletar(true);
+    if(!resultado)return;
+    const {dados,arquivosNovos}=resultado;
     gravando=true;voltar.disabled=true;botoes.forEach(b=>b.disabled=true);
     mensagem.textContent='Salvando entrega…';
     for(const {grupo,file} of arquivosNovos){
