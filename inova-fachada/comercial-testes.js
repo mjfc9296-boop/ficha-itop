@@ -329,6 +329,7 @@ export async function mountComercial(panel,client,current,teste,fixarMenu=false)
    ${select('status','Situação',opcoes)}${input('data',crm?'Data da proposta':'Data','date')}
    ${pos?input('pedido','Número do pedido','text','required'):input('valor',crm?'Valor da proposta':'Valor','number','min="0" step="0.01"')}
    ${pedidos?input('entrega','Entrega','date')+input('nota','Nota fiscal'):''}
+   ${tela==='propostas'?input('proposta_comercial','Proposta comercial')+input('proposta_venda','Proposta de venda')+input('numero_nota_fiscal','Número da nota fiscal'):''}
    ${crm?select('contato','Situação do contato',[...new Set(['Contato em dia','Contato pendente','Lead encerrada',d.contato].filter(Boolean))])+input('pendencias','Pendências','number','min="0" step="1"')+extraCrm()+`<label><span>Com estrela</span><input type="checkbox" name="estrela" ${d.estrela?'checked':''}></label><label><span>Arquivada</span><input type="checkbox" name="arquivada" ${d.arquivada?'checked':''}></label>`:''}
    <div class="com-ficha-acoes"><button type="submit" class="inova-controle">Salvar</button>
    ${crm?botao('Observação','data-acao="observacao"'):''}
