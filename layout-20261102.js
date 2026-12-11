@@ -293,31 +293,33 @@ function abrirAgenda(client,teste,painel){
  document.body.append(host);
  const root=host.attachShadow({mode:'open'});
  root.innerHTML=`<style>
- *{box-sizing:border-box}dialog{width:min(930px,96vw);max-height:90dvh;border:0;border-radius:16px;padding:0;color:#343143;font:15px system-ui}
+ *{box-sizing:border-box}[hidden]{display:none!important}dialog{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:16px;padding:0;color:#343143;font:15px system-ui}
  dialog::backdrop{background:#170b32a0}
  header,section{display:flex;align-items:center;justify-content:space-between;gap:10px}
  header{padding:12px 20px;background:linear-gradient(110deg,#58259a,#230946);color:white;font-size:19px}
- main{padding:18px}form{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
- label{font-size:13px;min-width:0}input,textarea,button{font:inherit;border-radius:8px;padding:9px}
- input,textarea{display:block;margin-top:4px;width:100%;border:1px solid #cbc6de;font-size:16px}
+ main{max-width:960px;margin:auto;padding:18px}form{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+ label{font-size:13px;min-width:0}input,textarea,select,button{font:inherit;border-radius:8px;padding:9px}
+ input,textarea,select{display:block;margin-top:4px;width:100%;border:1px solid #cbc6de;font-size:16px}
  textarea{resize:vertical}button{cursor:pointer;background:#6552b6;color:white;border:0;padding-inline:15px}
  header button{background:#ffffff24}button:hover{background:#007d78}
  section{grid-column:1/-1}section button{background:#008575}button:disabled{opacity:.6}
  aside{margin-top:15px;border-top:1px solid #ddd;padding-top:12px}article{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px 14px;padding:12px;border-bottom:1px solid #eee;overflow-wrap:anywhere}
- article:nth-child(odd){background:#f6f5fc}small{display:block;color:#656075}article div:last-child{grid-column:1/-1;white-space:pre-wrap}
+ aside article{grid-template-columns:minmax(0,1fr) auto;align-items:center}article:nth-child(odd){background:#f6f5fc}small{display:block;color:#656075}article div:last-child{grid-column:1/-1;white-space:pre-wrap}
  output{color:#633c87}p{font-size:14px}a{color:#006b66}
  @media(max-width:680px){form,article{grid-template-columns:1fr 1fr}main{padding:12px}label:nth-child(n+5){grid-column:1/-1}}
  </style><dialog aria-label="Agenda Fácil"><header>Agenda Fácil${teste?' · Teste':''}<button>Fechar</button></header>
- <main><form>
- <label>Nome *<input name="nome" required maxlength="150" autofocus></label>
+ <main><div data-agenda-pagina><section><h2>Contatos</h2><button type="button" data-cadastrar autofocus>Cadastrar</button></section>
+
+ <aside><label>Buscar contatos<input type="search" placeholder="Nome, telefone, cidade, cargo, e-mail ou observações"></label>
+ <p aria-live="polite">Carregando contatos…</p><div></div></aside></div><div data-agenda-cadastro hidden><section><h2>Cadastrar contato</h2><button type="button" data-voltar>Voltar</button></section><form> <label>Nome *<input name="nome" required maxlength="150"></label>
  <label>Telefone *<input name="telefone" type="tel" required maxlength="40"></label>
  <label>Cidade<input name="cidade" maxlength="120"></label>
  <label>Cargo<input name="cargo" maxlength="120"></label>
  <label>E-mail<input name="email" type="email" maxlength="254"></label>
  <label>Observações<textarea name="obs" rows="2" maxlength="3000"></textarea></label>
- <section><output>* Campos obrigatórios</output><button disabled>Salvar contato</button></section></form>
- <aside><label>Buscar contatos<input type="search" placeholder="Nome, telefone, cidade, cargo, e-mail ou observações"></label>
- <p aria-live="polite">Carregando contatos…</p><div></div></aside></main></dialog>`;
+ <label>Tipo de chave<select name="tipo_chave_pix"><option value="">Selecione</option><option>Aleatória</option><option>CPF</option><option>CNPJ</option><option>E-mail</option></select></label>
+ <label>Chave Pix<input name="chave_pix" maxlength="254"></label>
+ <section><output>* Campos obrigatórios</output><button type="submit" disabled>Salvar contato</button></section></form></div><div data-agenda-detalhes hidden><section><h2>Dados do contato</h2><button type="button" data-voltar>Voltar</button></section><article></article></div></main></dialog>`;
  const $=s=>root.querySelector(s);
  const dialog=$('dialog'),form=$('form'),busca=$('aside input'),lista=$('aside div'),status=$('output'),salvar=$('form button');
  const monitor=new MutationObserver(()=>{if(painel.hidden||!painel.isConnected||!painel.classList.contains('active'))dialog.close()});
@@ -325,6 +327,16 @@ function abrirAgenda(client,teste,painel){
  dialog.onclose=()=>{monitor.disconnect();host.remove()};
  $('header button').onclick=()=>dialog.close();
  dialog.showModal();
+ const pagina=$('[data-agenda-pagina]'),cadastro=$('[data-agenda-cadastro]'),detalhes=$('[data-agenda-detalhes]');
+ const cadastrar=$('[data-cadastrar]'),voltarCadastro=cadastro.querySelector('button');
+ let contatoAberto;
+ cadastrar.disabled=true;
+ function abrirTela(tela,foco){
+  for(const parte of [pagina,cadastro,detalhes])parte.hidden=parte!==tela;
+  foco.focus();
+ }
+ cadastrar.onclick=()=>abrirTela(cadastro,form.elements.nome);
+ for(const voltar of root.querySelectorAll('[data-voltar]'))voltar.onclick=()=>abrirTela(pagina,voltar.closest('[data-agenda-cadastro]')?cadastrar:contatoAberto||cadastrar);
  const contatos=teste?(teste.agenda??=[]):[];
  const normalizar=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const digitos=s=>s.replace(/\D/g,'');
@@ -336,14 +348,23 @@ function abrirAgenda(client,teste,painel){
    if(!normalizar([c.nome,c.telefone,c.cidade,c.cargo,c.email,c.obs].join(' ')).includes(termo)
     && !(/^[+()\d .-]+$/.test(termo)&&digitos(termo)&&digitos(c.telefone).includes(digitos(termo))))continue;
    const item=document.createElement('article');
-   for(const [key,label] of Object.entries({nome:'Nome',telefone:'Telefone',cidade:'Cidade',cargo:'Cargo',email:'E-mail',obs:'Observações'})){
-    if(key==='obs'&&!c.obs)continue;
-    const box=document.createElement('div'),title=document.createElement('small'),value=document.createElement(key==='telefone'?'a':key==='nome'?'strong':'span');
-    title.textContent=label;
-    value.textContent=c[key]||'—';
-    if(key==='telefone')value.href='tel:'+c.telefone.replace(/[^+0-9]/g,'');
-    box.append(title,value);item.append(box);
-   }
+   const nome=document.createElement('strong'),ver=document.createElement('button');
+   nome.textContent=c.nome;
+   ver.type='button';ver.textContent='Ver';ver.setAttribute('aria-label','Ver '+c.nome);
+   ver.onclick=()=>{
+    const ficha=detalhes.querySelector('article');
+    contatoAberto=ver;
+    ficha.replaceChildren();
+    for(const [key,label] of Object.entries({nome:'Nome',telefone:'Telefone',cidade:'Cidade',cargo:'Cargo',email:'E-mail',tipo_chave_pix:'Tipo de chave',chave_pix:'Chave Pix',obs:'Observações'})){
+     const box=document.createElement('div'),title=document.createElement('small'),value=document.createElement(key==='telefone'?'a':key==='nome'?'strong':'span');
+     title.textContent=label;
+     value.textContent=c[key]||'—';
+     if(key==='telefone')value.href='tel:'+c.telefone.replace(/[^+0-9]/g,'');
+     box.append(title,value);ficha.append(box);
+    }
+    abrirTela(detalhes,detalhes.querySelector('button'));
+   };
+   item.append(nome,ver);
    lista.append(item);
   }
   const n=lista.childElementCount;
@@ -355,7 +376,7 @@ function abrirAgenda(client,teste,painel){
   if(salvar.disabled)return;
   const contato=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
   if(!contato.nome||!digitos(contato.telefone)){status.textContent='Informe o nome e um telefone com números.';return}
-  salvar.disabled=true;
+  salvar.disabled=true;voltarCadastro.disabled=true;
   status.textContent='Salvando…';
   try{
    if(!teste){
@@ -363,19 +384,21 @@ function abrirAgenda(client,teste,painel){
     if(error)throw error;
    }
    contatos.push(contato);form.reset();busca.value='';listar();
-   status.textContent=teste?'Contato salvo em teste.':'Contato salvo.';
+   status.textContent='* Campos obrigatórios';
+   $('p').textContent+=' · '+(teste?'Contato salvo em teste.':'Contato salvo.');
+   abrirTela(pagina,cadastrar);
   }catch{status.textContent='Falha ao salvar. Confira a conexão e tente novamente.'}
-  finally{salvar.disabled=false}
+  finally{salvar.disabled=false;voltarCadastro.disabled=false}
  };
  (async()=>{
   try{
    if(!teste)for(let i=0;dialog.open;i+=200){
-    const {data,error}=await client.from('inova_agenda').select('nome,telefone,cidade,cargo,email,obs').order('id').range(i,i+199);
+    const {data,error}=await client.from('inova_agenda').select('nome,telefone,cidade,cargo,email,obs,chave_pix,tipo_chave_pix').order('id').range(i,i+199);
     if(error)throw error;
     contatos.push(...data);
     if(data.length<200)break;
    }
-   listar();salvar.disabled=false;
+   listar();salvar.disabled=false;cadastrar.disabled=false;
   }catch{$('p').textContent='Erro ao carregar a agenda. Feche e abra novamente.'}
  })();
 }
@@ -414,7 +437,7 @@ function abrirAgenda(client,teste,painel){
   if (id === 'comercial') {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
-   import('./inova-fachada/comercial-testes.js?v=20261201-propostas-csv')
+   import('./inova-fachada/comercial-testes.js?v=20261211-documentos')
     .then(({mountComercial}) => {
      if (current()) return mountComercial(inovaPanel, window.itopAuthClient, current, simulacao, fixarMenu);
     })
