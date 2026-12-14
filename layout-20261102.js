@@ -497,7 +497,7 @@ function abrirAgenda(client,teste,painel){
   if (id === 'entrega') {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
-   import('./inova-fachada/entrega.js?v=20261211-opcionais')
+   import('./inova-fachada/entrega.js?v=20261214-remessas')
     .then(({montarEntrega}) => { if (current()) montarEntrega(inovaPanel, window.itopAuthClient, current, simulacao); })
     .catch(() => { if (current()) empty.textContent = 'Não foi possível abrir Entrega.'; });
   }
