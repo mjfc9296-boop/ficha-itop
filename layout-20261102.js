@@ -297,7 +297,7 @@ function abrirAgenda(client,teste,painel){
  dialog::backdrop{background:#170b32a0}
  header,section{display:flex;align-items:center;justify-content:space-between;gap:10px}
  header{padding:12px 20px;background:linear-gradient(110deg,#58259a,#230946);color:white;font-size:19px}
- main{max-width:960px;margin:auto;padding:18px}form{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+ main{max-width:1200px;margin:auto;padding:18px}form{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
  label{font-size:13px;min-width:0}input,textarea,select,button{font:inherit;border-radius:8px;padding:9px}
  input,textarea,select{display:block;margin-top:4px;width:100%;border:1px solid #cbc6de;font-size:16px}
  textarea{resize:vertical}button{cursor:pointer;background:#6552b6;color:white;border:0;padding-inline:15px}
@@ -307,14 +307,20 @@ function abrirAgenda(client,teste,painel){
  aside article{grid-template-columns:minmax(0,1fr) auto;align-items:center}article:nth-child(odd){background:#f6f5fc}small{display:block;color:#656075}article div:last-child{grid-column:1/-1;white-space:pre-wrap}
  output{color:#633c87}p{font-size:14px}a{color:#006b66}
  @media(max-width:680px){form,article{grid-template-columns:1fr 1fr}main{padding:12px}label:nth-child(n+5){grid-column:1/-1}}
+ dialog[open]{display:flex;flex-direction:column;overflow:hidden}main{width:100%;min-height:0;flex:1;overflow:auto;margin:0 auto}
+ [data-agenda-pagina],aside{display:flex;flex-direction:column;min-height:0;flex:1}
+ [data-agenda-pagina]{height:100%}aside>div{overflow:auto;min-height:0}
+ aside article,aside nav{display:grid;grid-template-columns:2fr 1.2fr 1.1fr 1.1fr 145px;align-items:center;gap:10px;min-width:735px;padding:9px 12px}
+ aside nav{position:sticky;top:0;background:#51418e;color:white;border-radius:8px 8px 0 0}
+ aside article span:last-child{display:flex;gap:6px}
  </style><dialog aria-label="Agenda Fácil"><header>Agenda Fácil${teste?' · Teste':''}<button>Fechar</button></header>
  <main><div data-agenda-pagina><section><h2>Contatos</h2><button type="button" data-cadastrar autofocus>Cadastrar</button></section>
 
- <aside><label>Buscar contatos<input type="search" placeholder="Nome, telefone, cidade, cargo, e-mail ou observações"></label>
+ <aside><label>Buscar contatos<input type="search" placeholder="Nome, telefone, cidade, apelido, e-mail ou observações"></label>
  <p aria-live="polite">Carregando contatos…</p><div></div></aside></div><div data-agenda-cadastro hidden><section><h2>Cadastrar contato</h2><button type="button" data-voltar>Voltar</button></section><form> <label>Nome *<input name="nome" required maxlength="150"></label>
  <label>Telefone *<input name="telefone" type="tel" required maxlength="40"></label>
  <label>Cidade<input name="cidade" maxlength="120"></label>
- <label>Cargo<input name="cargo" maxlength="120"></label>
+ <label>Apelido<input name="cargo" maxlength="120"></label>
  <label>E-mail<input name="email" type="email" maxlength="254"></label>
  <label>Observações<textarea name="obs" rows="2" maxlength="3000"></textarea></label>
  <label>Tipo de chave<select name="tipo_chave_pix"><option value="">Selecione</option><option>Aleatória</option><option>CPF</option><option>CNPJ</option><option>E-mail</option></select></label>
@@ -335,14 +341,24 @@ function abrirAgenda(client,teste,painel){
   for(const parte of [pagina,cadastro,detalhes])parte.hidden=parte!==tela;
   foco.focus();
  }
- cadastrar.onclick=()=>abrirTela(cadastro,form.elements.nome);
+ let editando;
+ function preencher(c){
+  editando=c;
+  form.reset();
+  if(c)for(const campo of form.elements)if(campo.name)campo.value=c[campo.name]??'';
+  cadastro.querySelector('h2').textContent=c?'Editar contato':'Cadastrar contato';
+  salvar.textContent=c?'Salvar alterações':'Salvar contato';
+  status.textContent='* Campos obrigatórios';
+  abrirTela(cadastro,form.elements.nome);
+ }
+ cadastrar.onclick=()=>preencher(null);
  for(const voltar of root.querySelectorAll('[data-voltar]'))voltar.onclick=()=>abrirTela(pagina,voltar.closest('[data-agenda-cadastro]')?cadastrar:contatoAberto||cadastrar);
  const contatos=teste?(teste.agenda??=[]):[];
  const normalizar=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const digitos=s=>s.replace(/\D/g,'');
  function listar(){
   const termo=normalizar(busca.value.trim());
-  lista.replaceChildren();
+  lista.innerHTML='<nav><span>Nome</span><span>Telefone</span><span>Cidade</span><span>Apelido</span><span>Ações</span></nav>';
   contatos.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   for(const c of contatos){
    if(!normalizar([c.nome,c.telefone,c.cidade,c.cargo,c.email,c.obs].join(' ')).includes(termo)
@@ -355,7 +371,7 @@ function abrirAgenda(client,teste,painel){
     const ficha=detalhes.querySelector('article');
     contatoAberto=ver;
     ficha.replaceChildren();
-    for(const [key,label] of Object.entries({nome:'Nome',telefone:'Telefone',cidade:'Cidade',cargo:'Cargo',email:'E-mail',tipo_chave_pix:'Tipo de chave',chave_pix:'Chave Pix',obs:'Observações'})){
+    for(const [key,label] of Object.entries({nome:'Nome',telefone:'Telefone',cidade:'Cidade',cargo:'Apelido',email:'E-mail',tipo_chave_pix:'Tipo de chave',chave_pix:'Chave Pix',obs:'Observações'})){
      const box=document.createElement('div'),title=document.createElement('small'),value=document.createElement(key==='telefone'?'a':key==='nome'?'strong':'span');
      title.textContent=label;
      value.textContent=c[key]||'—';
@@ -364,10 +380,16 @@ function abrirAgenda(client,teste,painel){
     }
     abrirTela(detalhes,detalhes.querySelector('button'));
    };
-   item.append(nome,ver);
+   item.append(nome);
+   for(const valor of [c.telefone,c.cidade,c.cargo]){
+    const cel=document.createElement('span');cel.textContent=valor||'—';item.append(cel);
+   }
+   const editar=document.createElement('button'),acoes=document.createElement('span');
+   editar.textContent='Editar';editar.onclick=()=>preencher(c);
+   acoes.append(ver,editar);item.append(acoes);
    lista.append(item);
   }
-  const n=lista.childElementCount;
+  const n=lista.childElementCount-1;
   $('p').textContent=n?n+(n===1?' contato':' contatos'):termo?'Nenhum contato encontrado.':'Nenhum contato cadastrado.';
  }
  busca.oninput=listar;
@@ -380,10 +402,12 @@ function abrirAgenda(client,teste,painel){
   status.textContent='Salvando…';
   try{
    if(!teste){
-    const {error}=await client.from('inova_agenda').insert(contato);
+    const tabela=client.from('inova_agenda');
+    const {data,error}=await (editando?tabela.update(contato).eq('id',editando.id):tabela.insert(contato)).select('id').single();
+    if(data)contato.id=data.id;
     if(error)throw error;
    }
-   contatos.push(contato);form.reset();busca.value='';listar();
+   if(editando)Object.assign(editando,contato);else contatos.push(contato);editando=null;form.reset();busca.value='';listar();
    status.textContent='* Campos obrigatórios';
    $('p').textContent+=' · '+(teste?'Contato salvo em teste.':'Contato salvo.');
    abrirTela(pagina,cadastrar);
@@ -393,7 +417,7 @@ function abrirAgenda(client,teste,painel){
  (async()=>{
   try{
    if(!teste)for(let i=0;dialog.open;i+=200){
-    const {data,error}=await client.from('inova_agenda').select('nome,telefone,cidade,cargo,email,obs,chave_pix,tipo_chave_pix').order('id').range(i,i+199);
+    const {data,error}=await client.from('inova_agenda').select('id,nome,telefone,cidade,cargo,email,obs,chave_pix,tipo_chave_pix').order('id').range(i,i+199);
     if(error)throw error;
     contatos.push(...data);
     if(data.length<200)break;
@@ -497,7 +521,7 @@ function abrirAgenda(client,teste,painel){
   if (id === 'entrega') {
    empty.textContent = 'Carregando…';
    const current = () => version === inovaAreaVersion && !inovaPanel.hidden;
-   import('./inova-fachada/entrega.js?v=20261214-remessas')
+   import('./inova-fachada/entrega.js?v=20261216-vendas')
     .then(({montarEntrega}) => { if (current()) montarEntrega(inovaPanel, window.itopAuthClient, current, simulacao); })
     .catch(() => { if (current()) empty.textContent = 'Não foi possível abrir Entrega.'; });
   }
