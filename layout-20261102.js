@@ -310,7 +310,9 @@ function abrirAgenda(client,teste,painel){
  dialog[open]{display:flex;flex-direction:column;overflow:hidden}main{width:100%;min-height:0;flex:1;overflow:auto;margin:0 auto}
  [data-agenda-pagina],aside{display:flex;flex-direction:column;min-height:0;flex:1}
  [data-agenda-pagina]{height:100%}aside>div{overflow:auto;min-height:0}
- aside article,aside nav{display:grid;grid-template-columns:2fr 1.2fr 1.1fr 1.1fr 145px;align-items:center;gap:10px;min-width:735px;padding:9px 12px}
+ aside article,aside nav{display:grid;grid-template-columns:2fr 1.2fr 1.1fr 1.1fr 66px;align-items:center;gap:10px;min-width:656px;padding:9px 12px}
+ aside article button{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:7px}
+ aside article svg{pointer-events:none}
  aside nav{position:sticky;top:0;background:#51418e;color:white;border-radius:8px 8px 0 0}
  aside article span:last-child{display:flex;gap:6px}
  </style><dialog aria-label="Agenda Fácil"><header>Agenda Fácil${teste?' · Teste':''}<button>Fechar</button></header>
@@ -366,7 +368,11 @@ function abrirAgenda(client,teste,painel){
    const item=document.createElement('article');
    const nome=document.createElement('strong'),ver=document.createElement('button');
    nome.textContent=c.nome;
-   ver.type='button';ver.textContent='Ver';ver.setAttribute('aria-label','Ver '+c.nome);
+   const icone=(b,acao,figura)=>{
+    b.type='button';b.title=acao+' contato';b.setAttribute('aria-label',acao+' '+c.nome);
+    b.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+figura+'</svg>';
+   };
+   icone(ver,'Ver','<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>');
    ver.onclick=()=>{
     const ficha=detalhes.querySelector('article');
     contatoAberto=ver;
@@ -385,7 +391,7 @@ function abrirAgenda(client,teste,painel){
     const cel=document.createElement('span');cel.textContent=valor||'—';item.append(cel);
    }
    const editar=document.createElement('button'),acoes=document.createElement('span');
-   editar.textContent='Editar';editar.onclick=()=>preencher(c);
+   icone(editar,'Editar','<path d="M3 21l1-5L17 3a2.83 2.83 0 0 1 4 4L8 20Z M14 6l4 4"/>');editar.onclick=()=>preencher(c);
    acoes.append(ver,editar);item.append(acoes);
    lista.append(item);
   }
