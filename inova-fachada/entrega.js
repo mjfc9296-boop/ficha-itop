@@ -1,7 +1,7 @@
 const tabela = 'inova_testes_entregas';
 const bucket = 'inova-testes-entregas';
 const extensoes = {'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','image/heif':'heif'};
-const grupos = {envio:'Comprovante de envio',entrega:'Comprovante de entrega',fotos:'Fotos da carga',outros:'Outros anexos'};
+const grupos = {envio:'Comprovante de envio',entrega:'Comprovante de entrega',fotos:'Fotos da carga',outros:'Nota fiscal'};
 const esc = valor => String(valor ?? '').replace(/[&<>"']/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const dataBR = data => data?.split('-').reverse().join('/') || '—';
 const formatarCnpj = valor => (valor || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
@@ -39,8 +39,13 @@ const estilos = `
 #inova-blocos .inova-entrega .entrega-tabela {overflow:auto}
 #inova-blocos .inova-entrega .entrega-tabela :is(td,th) {padding:5px 7px;font-size:12px;white-space:nowrap}
 #inova-blocos .inova-entrega ul {margin:6px 0;padding-left:18px;overflow-wrap:anywhere}
-#inova-blocos .inova-entrega .entrega-remessas {display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
-#inova-blocos .inova-entrega .entrega-cartao {flex:0 1 auto;width:min(230px,100%);box-sizing:border-box}
+#inova-blocos .inova-entrega .entrega-remessas {display:flex;gap:12px;overflow-x:auto;min-width:0;align-items:stretch;padding-bottom:6px}
+#inova-blocos .inova-entrega [data-remessas],#inova-blocos .inova-entrega [data-vendas]{display:contents}
+#inova-blocos .inova-entrega .entrega-cartao ul{height:135px;overflow:auto}
+#inova-blocos .inova-entrega [data-arquivos]{max-height:200px;overflow:auto}
+#inova-blocos .inova-entrega [data-arquivos] button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#inova-blocos .inova-entrega form{grid-template-columns:minmax(0,1fr)}
+#inova-blocos .inova-entrega .entrega-cartao {flex:0 0 230px;width:min(230px,100%);box-sizing:border-box}
 #inova-blocos .inova-entrega .entrega-cartao [data-materiais] {width:max-content;max-width:100%;text-align:left}
 #inova-blocos .inova-entrega .entrega-cartao input[type=date] {max-width:160px;min-height:30px;margin-bottom:6px}
 #inova-blocos .inova-entrega .entrega-cartao li {font-size:12px}
@@ -81,7 +86,7 @@ function gerarPdf(dados, indice) {
   }
  }
  const r=indice===undefined?null:dados.remessas[indice];
- escrever('INOVA BLOCOS | '+(r?nomeRemessa(indice):'Formulário de entrega'),true);
+ escrever('INOVA BLOCOS | '+(r?nomeRemessa(indice):dados.relatorio?'Relatório de remessas':'Formulário de entrega'),true);
  y+=4;
  for(const [rotulo,valor] of [['Empresa',dados.empresa],['CNPJ',formatarCnpj(dados.cnpj)],['Endereço',dados.endereco],['Tipo de frete',fretes[tipoFrete(dados)]],['Data de envio',dataBR(dados.data_envio)]])escrever(rotulo+': '+(valor || '—'));
  if(dados.documentos_proposta?.length){
@@ -108,6 +113,7 @@ function gerarPdf(dados, indice) {
   doc.save('remessa-'+(indice+1)+'-'+(dados.empresa.replace(/[^a-z0-9-]+/gi,'-') || 'inova')+'-'+(r.data_entrega || 'pendente')+'.pdf');
   return;
  }
+ if(!dados.relatorio){
  const comprovantes=dados.anexos.filter(a=>a.grupo==='descarga').map(a=>a.nome);
  if(dados.descarga_empresa || dados.descarga_responsavel || dados.descarga_valor || comprovantes.length){
   y+=4;escrever('Descarga',true);
@@ -124,16 +130,22 @@ function gerarPdf(dados, indice) {
   const nomes=dados.anexos.filter(a=>a.grupo===grupo).map(a=>a.nome);
   escrever(rotulo+': '+(nomes.join(', ') || '—'));
  }
+ }
  if(dados.remessas?.length){
   y+=4;escrever('Entrega fracionada',true);
   escrever('Total de blocos vendidos: '+unidades.format(dados.materiais.filter(ehBloco).reduce((n,item)=>n+item.quantidade,0))+' un.');
   dados.remessas.forEach((remessa,i)=>{
    const itens=Object.entries(remessa.quantidades).filter(([,q])=>q>0)
     .map(([codigo,q])=>(dados.materiais.find(item=>item.codigo===codigo)?.descricao || codigo)+': '+unidades.format(q));
-   escrever(nomeRemessa(i)+' · '+dataBR(remessa.data_entrega)+': '+itens.join(' | '));
+   if(!itens.length)return;
+   if(y>252){doc.addPage();y=17;}
+   y+=4;
+   escrever(nomeRemessa(i)+' · '+dataBR(remessa.data_entrega)+' · '+(remessa.entregue?'Confirmada':'Pendente'),true);
+   for(const item of itens)escrever(item+' un.');
+   if(remessa.observacao)escrever('Observação: '+remessa.observacao);
   });
  }
- doc.save('entrega-'+dados.data_envio+'.pdf');
+ doc.save(dados.relatorio?'remessas-'+(dados.empresa || 'inova')+'.pdf':'entrega-'+dados.data_envio+'.pdf');
 }
 
 export function montarEntrega(painel,client,atual,teste) {
@@ -162,7 +174,7 @@ export function montarEntrega(painel,client,atual,teste) {
    if(rows.length)q('.entrega-tabela').innerHTML='<table class="inova-tabela-sc"><thead><tr><th>Empresa</th><th>CNPJ</th><th>Envio</th><th>Materiais</th><th>Ações</th></tr></thead><tbody>'+
     rows.slice(0,30).map(({dados:d},i)=>'<tr><td>'+esc(d.empresa || 'Sem empresa')+'</td><td>'+esc(formatarCnpj(d.cnpj))+'</td><td>'+esc(dataBR(d.data_envio))+
      '</td><td>'+d.materiais.length+'</td><td><div class="entrega-barra">'+
-     botao('Abrir','data-abrir="'+i+'"')+
+     botao('Editar','data-abrir="'+i+'"')+
      botao(lixeira,'data-apagar="'+i+'" aria-label="Apagar entrega" title="Apagar entrega"')+
      '</div></td></tr>').join('')+'</tbody></table>';
    for(const b of tela.querySelectorAll('[data-abrir]'))b.onclick=()=>editar(rows[Number(b.dataset.abrir)]);
@@ -206,7 +218,16 @@ export function montarEntrega(painel,client,atual,teste) {
   carga++;
   const id=registro?.id || crypto.randomUUID();
   const d=registro?.dados || {materiais:[],anexos:[]};
+  const vendas=d.vendas?.length?d.vendas.slice():[d.materiais.slice()];
   let materiais=d.materiais.slice();
+  function somarVendas(){
+   const itens=new Map();
+   for(const item of vendas.flat()){
+    if(!itens.has(item.codigo))itens.set(item.codigo,{...item,quantidade:0});
+    itens.get(item.codigo).quantidade+=Number(item.quantidade);
+   }
+   materiais=[...itens.values()];
+  }
   const remessas=d.remessas?.length?d.remessas.map(r=>({...r,legadaSemData:!r.data_entrega,quantidades:{...r.quantidades}})):[novaRemessa()];
   let gravando=false;
   const uploads=new WeakMap();
@@ -225,8 +246,10 @@ export function montarEntrega(painel,client,atual,teste) {
    '</div></fieldset>'+
    '<fieldset><legend>Propostas comerciais (opcionais)</legend><div data-propostas></div>'+
    botao('+','data-nova-proposta aria-label="Adicionar proposta comercial"')+'</fieldset>'+
-   '<div class="entrega-remessas"><fieldset class="entrega-cartao"><legend>'+botao('Venda total','data-materiais="venda"')+'</legend><ul data-selecionados></ul></fieldset>'+
-    '<div data-remessas class="entrega-remessas"></div></div>'+
+   '<div class="entrega-remessas"><div data-vendas></div>'+
+    '<div data-remessas></div></div>'+
+    '<fieldset data-arquivos><legend>Anexos da entrega (opcionais)</legend><ul data-anexos></ul><ul data-pendentes></ul><small>Selecione os arquivos abaixo e clique em Salvar entrega. Até 20 MB por arquivo.</small></fieldset>'+
+    '<div class="entrega-barra">'+botao('Relatório de remessas em PDF','data-relatorio')+'</div>'+
    '<fieldset><legend>Resumo de venda e entrega</legend>'+
     '<div class="entrega-tabela entrega-resumo" tabindex="0" aria-label="Resumo de venda e entrega"><table class="inova-tabela-sc">'+
     '<thead><tr data-cabecalho-resumo></tr></thead>'+
@@ -236,12 +259,12 @@ export function montarEntrega(painel,client,atual,teste) {
    input('descarga_responsavel','Responsável','maxlength="160"')+
    input('descarga_valor','Valor pago (R$)','type="number" min="0" step="0.01" inputmode="decimal"')+
    '<label>'+comprovanteDescarga+'<input type="file" name="descarga" accept="application/pdf,'+imagens+'"></label>'+
-   '</div><ul data-anexos-descarga></ul>'+
+   '</div>'+
    '<label>Observações da descarga (WhatsApp)<textarea name="descarga_observacoes" rows="4">'+esc(d.descarga_observacoes)+'</textarea></label></fieldset>'+
-   '<fieldset><legend>Comprovantes, satisfação e fotos (opcionais)</legend><div class="entrega-grade">'+
+   '<fieldset><legend>Comprovantes, nota fiscal, satisfação e fotos (opcionais)</legend><div class="entrega-grade">'+
    Object.entries(grupos).map(([grupo,rotulo])=>'<label>'+rotulo+'<input type="file" name="'+grupo+'" accept="'+
     (grupo==='fotos'?imagens:'application/pdf,'+imagens)+'" '+(['fotos','outros'].includes(grupo)?'multiple':'')+'></label>').join('')+
-   '</div><label>Satisfação do cliente<textarea name="satisfacao" maxlength="1500" rows="3">'+esc(d.satisfacao)+'</textarea></label><ul data-anexos></ul></fieldset>'+
+   '</div><label>Satisfação do cliente<textarea name="satisfacao" maxlength="1500" rows="3">'+esc(d.satisfacao)+'</textarea></label></fieldset>'+
    '<div class="entrega-barra"><button class="inova-controle" type="submit">Salvar entrega</button>'+botao('Gerar PDF','data-pdf')+'</div><p role="status"></p></form>'+
    '<dialog aria-label="Materiais de envio"><h2>Materiais de envio</h2><p role="status" data-catalogo-status></p>'+
    '<div class="entrega-opcoes"></div><div class="entrega-barra">'+botao('Cancelar','data-fechar')+botao('Aplicar quantidades','data-aplicar')+'</div></dialog>'+
@@ -328,7 +351,12 @@ export function montarEntrega(painel,client,atual,teste) {
   }
   function desenharMateriais(){
    const listar=itens=>itens.map(i=>'<li>'+esc(i.codigo+' · '+i.descricao+' · '+i.quantidade+' un.')+'</li>').join('');
-   q('[data-selecionados]').innerHTML=listar(materiais);
+   q('[data-vendas]').innerHTML=vendas.map((itens,i)=>
+    '<fieldset class="entrega-cartao"><legend><span class="entrega-legenda-acoes">'+
+    botao(i?(i+1)+'ª venda':'Venda total','data-materiais="venda'+i+'"')+
+    (!i?botao('+','data-mais-venda aria-label="Adicionar venda"'):'')+'</span></legend>'+
+    (!i && vendas.length>1?'<small>1ª venda · Total no resumo</small>':'')+
+    '<ul>'+listar(itens)+'</ul></fieldset>').join('');
    corpoRemessas.innerHTML=remessas.map((r,i)=>{
     const nome=nomeRemessa(i);
     return '<fieldset class="entrega-cartao"><legend><span class="entrega-legenda-acoes">'+botao(nome,'data-materiais="'+i+'"')+
@@ -380,12 +408,15 @@ export function montarEntrega(painel,client,atual,teste) {
   desenharMateriais();
   q('[data-fechar]').onclick=()=>dialog.close();
   form.addEventListener('click',event=>{
+   if(event.target.closest('[data-mais-venda]')){
+    void selecionarMateriais('venda'+vendas.length);return;
+   }
    const controle=event.target.closest('[data-materiais]');
    if(controle)void selecionarMateriais(controle.dataset.materiais);
   });
   async function selecionarMateriais(alvo){
-   const venda=alvo==='venda',indice=Number(alvo);
-   const selecionados=venda?Object.fromEntries(materiais.map(m=>[m.codigo,m.quantidade])):remessas[indice].quantidades;
+   const venda=alvo.startsWith('venda'),indice=Number(venda?alvo.slice(5):alvo);
+   const selecionados=venda?Object.fromEntries((vendas[indice] || []).map(m=>[m.codigo,m.quantidade])):remessas[indice].quantidades;
    if(!venda && !materiais.length){mensagem.textContent='Preencha Venda total antes de escolher os materiais da remessa.';return;}
    lista.replaceChildren();q('[data-aplicar]').disabled=true;
    const aviso=q('[data-catalogo-status]');aviso.textContent='Consultando estoque…';
@@ -421,7 +452,13 @@ export function montarEntrega(painel,client,atual,teste) {
      const quantidades=[...lista.querySelectorAll('input')];
      if(!quantidades.every(i=>i.reportValidity()))return;
      const escolhidos=quantidades.filter(i=>Number(i.value)>0).map(i=>({codigo:i.dataset.codigo,descricao:opcoes.get(i.dataset.codigo).descricao,quantidade:Number(i.value)}));
-     if(venda)materiais=escolhidos;
+     if(venda){
+      if(!escolhidos.length){
+       if(!indice){aviso.textContent='Informe os materiais da primeira venda.';return;}
+       vendas.splice(indice,1);
+      }else vendas[indice]=escolhidos;
+      somarVendas();
+     }
      else {
       const remessa=remessas[indice];
       const quantidades=Object.fromEntries(escolhidos.map(i=>[i.codigo,i.quantidade]));
@@ -435,8 +472,37 @@ export function montarEntrega(painel,client,atual,teste) {
     };
    }catch{aviso.textContent='Não foi possível consultar os materiais.';}
   }
-  const anexosSalvos=q('[data-anexos]');
-  for(const a of d.anexos){
+  const anexosSalvos=q('[data-anexos]'),salvos=[...(d.anexos || [])],pendentes=[];
+  function mostrarAnexos(){
+   const ul=q('[data-pendentes]');
+   ul.replaceChildren();
+   if(!salvos.length && !pendentes.length)ul.textContent='Nenhum anexo incluído.';
+   for(const anexo of pendentes){
+    const li=document.createElement('li'),b=document.createElement('button');
+    li.textContent=(grupos[anexo.grupo] || comprovanteDescarga)+' · '+anexo.file.name+' (aguardando salvamento) ';
+    b.type='button';b.className='inova-controle';b.textContent='Remover';
+    b.onclick=()=>{pendentes.splice(pendentes.indexOf(anexo),1);mostrarAnexos();};
+    li.append(b);ul.append(li);
+   }
+  }
+  for(const campo of form.querySelectorAll('input[type=file]')){
+   campo.multiple=true;campo.required=false;
+   campo.onchange=()=>{
+    for(let file of campo.files){
+     const ext=file.name.split('.').pop().toLowerCase().replace(/^jpeg$/,'jpg');
+     const tipo=Object.keys(extensoes).find(k=>extensoes[k]===ext);
+     if(!file.type && tipo)file=new File([file],file.name,{type:tipo,lastModified:file.lastModified});
+     if(!extensoes[file.type] || (campo.name==='fotos' && file.type==='application/pdf') || !file.size || file.size>20971520){
+      window.alert(file.name+' inválido. Use imagens ou PDF de até 20 MB. Fotos aceitam apenas imagens.');continue;
+     }
+     pendentes.push({grupo:campo.name,file});
+    }
+    campo.value='';mostrarAnexos();
+    q('[data-arquivos]').scrollIntoView({block:'nearest'});
+   };
+  }
+  mostrarAnexos();
+  for(const a of salvos){
    const item=document.createElement('li');item.textContent=(a.grupo==='descarga'?comprovanteDescarga:grupos[a.grupo] || 'Anexo')+' · ';
    const b=document.createElement('button');b.type='button';b.className='inova-controle';b.textContent='Baixar '+a.nome;
    b.onclick=async()=>{
@@ -450,7 +516,13 @@ export function montarEntrega(painel,client,atual,teste) {
     finally{b.disabled=false;}
    };
    item.append(b);
-   (a.grupo==='descarga'?q('[data-anexos-descarga]'):anexosSalvos).append(item);
+   const remover=document.createElement('button');
+   remover.type='button';remover.className='inova-controle';remover.textContent='Remover da ficha';
+   remover.onclick=()=>{
+    if(!confirm('Retirar '+a.nome+' ao salvar a entrega?'))return;
+    salvos.splice(salvos.indexOf(a),1);item.remove();mostrarAnexos();
+   };
+   item.append(remover);anexosSalvos.append(item);
   }
   function cabecalho(){
    const dados=Object.fromEntries(['empresa','cnpj','endereco','tipo_frete','fretebras','data_envio','satisfacao',
@@ -487,13 +559,18 @@ export function montarEntrega(painel,client,atual,teste) {
     if(temQuantidade && !r.data_entrega && !r.legadaSemData)
      throw Error('Informe a data de entrega da '+nomeRemessa(i).toLowerCase()+'.');
    }
-   const arquivosNovos=[...Object.keys(grupos),'descarga'].flatMap(grupo=>[...campos[grupo].files].map(file=>({grupo,file})));
+   const arquivosNovos=pendentes.slice();
    if(arquivosNovos.some(({file,grupo})=>!extensoes[file.type] || (grupo==='fotos' && file.type==='application/pdf') || file.size>20*1024*1024 || !file.size))
     throw Error('Anexe PDFs ou imagens válidas com até 20 MB cada. Fotos aceitam somente imagens.');
-   return {dados:{...dados,materiais,anexos:d.anexos.slice(),
+   return {dados:{...dados,vendas,materiais,anexos:salvos.slice(),
     remessas:remessas.slice(0,remessas.findLastIndex(r=>r.observacao?.trim() || r.data_entrega || Object.values(r.quantidades).some(v=>v>0))+1)
      .map(r=>({tipo:r.tipo,observacao:r.observacao || '',data_entrega:r.data_entrega || '',entregue:r.entregue===true,quantidades:{...r.quantidades}}))},arquivosNovos};
   }
+  q('[data-relatorio]').onclick=()=>{
+   if(!remessas.some(r=>Object.values(r.quantidades).some(n=>n>0)))return window.alert('Nenhuma remessa com materiais.');
+   try{gerarPdf({...cabecalho(),materiais,remessas,anexos:salvos,relatorio:true});}
+   catch(erro){window.alert(erro.message);}
+  };
   q('[data-pdf]').onclick=()=>{
    if(gravando || !form.reportValidity())return;
    try{
@@ -505,7 +582,7 @@ export function montarEntrega(painel,client,atual,teste) {
   form.addEventListener('submit',async event=>{
    event.preventDefault();
    if(gravando)return;
-   const botoes=[...form.querySelectorAll('button')];
+   const botoes=[...form.querySelectorAll('button,input[type=file]')];
    try{
     const resultado=coletar(true);
     if(!resultado)return;
@@ -521,8 +598,8 @@ export function montarEntrega(painel,client,atual,teste) {
      if(!anexo.enviado){
       if(teste){teste.entregaArquivos ??= new Map();teste.entregaArquivos.set(anexo.caminho,file);}
       else{
-       const {error}=await arquivos.upload(anexo.caminho,file,{contentType:file.type,upsert:true});
-       if(error)throw Error('Falha ao salvar '+file.name+'. Tente novamente.');
+       const {error}=await arquivos.upload(anexo.caminho,file,{contentType:file.type,upsert:false});
+       if(error){uploads.delete(file);throw Error('Falha ao salvar '+file.name+' · '+error.message);}
       }
       anexo.enviado=true;
      }
