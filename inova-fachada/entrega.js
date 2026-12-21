@@ -242,7 +242,7 @@ export function montarEntrega(painel,client,atual,teste) {
   voltar.hidden=false;
   voltar.onclick=()=>{if(!gravando)void listar();};
   tela.innerHTML='<style>'+estilos+'</style><h2 class="entrega-titulo">'+(registro?'Ficha de entrega':'Nova entrega')+'</h2><form>'+
-   '<fieldset><legend>Link da tarefa</legend><input aria-label="Link da tarefa" name="numero_tarefa" type="text" inputmode="url" spellcheck="false" autocomplete="off" value="'+esc(d.numero_tarefa)+'"></fieldset>'+
+   '<fieldset><legend>Link da tarefa</legend><input aria-label="Link da tarefa" name="numero_tarefa" type="url" style="text-transform:none!important" inputmode="url" spellcheck="false" autocomplete="off" value="'+esc(d.numero_tarefa)+'"></fieldset>'+
    '<fieldset><legend>Dados do envio (opcionais)</legend><div class="entrega-grade">'+
 
    input('empresa','Nome da empresa','maxlength="160"')+input('cnpj','CNPJ','maxlength="18" inputmode="numeric"')+
