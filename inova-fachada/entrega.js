@@ -243,7 +243,7 @@ export function montarEntrega(painel,client,atual,teste) {
   voltar.onclick=()=>{if(!gravando)void listar();};
   tela.innerHTML='<style>'+estilos+'</style><h2 class="entrega-titulo">'+(registro?'Ficha de entrega':'Nova entrega')+'</h2><form>'+
    '<fieldset><legend>Dados do envio (opcionais)</legend><div class="entrega-grade">'+
-   '<label style="grid-column:1/-1">Número da tarefa<input name="numero_tarefa" type="url" placeholder="Cole o link completo da tarefa" value="'+esc(d.numero_tarefa)+'"></label>'+
+   '<label style="grid-column:1/-1">Link da tarefa (número da tarefa)<input name="numero_tarefa" type="url" placeholder="Cole o link completo da tarefa" value="'+esc(d.numero_tarefa)+'"></label>'+
    input('empresa','Nome da empresa','maxlength="160"')+input('cnpj','CNPJ','maxlength="18" inputmode="numeric"')+
    input('endereco','Endereço','maxlength="500"')+
    '<label>Tipo de frete<select name="tipo_frete">'+Object.entries(fretes).map(([id,nome])=>
