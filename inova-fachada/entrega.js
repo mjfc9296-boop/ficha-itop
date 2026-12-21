@@ -370,7 +370,7 @@ export function montarEntrega(painel,client,atual,teste) {
    q('[data-vendas]').innerHTML=vendas.map((itens,i)=>
     '<fieldset class="entrega-cartao"><legend><span class="entrega-legenda-acoes">'+
     botao(i?(i+1)+'ª venda':'Venda total','data-materiais="venda'+i+'"')+
-    (!i?botao('+','data-mais-venda aria-label="Adicionar venda"'):'')+'</span></legend>'+
+    (!i?botao('+','data-mais-venda aria-label="Adicionar venda"'):botao('−','data-excluir-venda="'+i+'" aria-label="Excluir '+(i+1)+'ª venda" title="Excluir venda"'))+'</span></legend>'+
     (!i && vendas.length>1?'<small>1ª venda · Total no resumo</small>':'')+
     '<ul>'+listar(itens)+'</ul></fieldset>').join('');
    corpoRemessas.innerHTML=remessas.map((r,i)=>{
@@ -424,6 +424,17 @@ export function montarEntrega(painel,client,atual,teste) {
   desenharMateriais();
   q('[data-fechar]').onclick=()=>dialog.close();
   form.addEventListener('click',event=>{
+   const excluir=event.target.closest('[data-excluir-venda]');
+   if(excluir){
+    const indice=Number(excluir.dataset.excluirVenda);
+    if(indice>0 && vendas[indice] && confirm('Excluir a '+(indice+1)+'ª venda? As remessas serão mantidas.')){
+     vendas.splice(indice,1);
+     somarVendas();
+     desenharMateriais();
+     q('[data-mais-venda]').focus();
+    }
+    return;
+   }
    if(event.target.closest('[data-mais-venda]')){
     void selecionarMateriais('venda'+vendas.length);return;
    }
