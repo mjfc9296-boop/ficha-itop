@@ -29,6 +29,13 @@ const estilos = `
 #inova-blocos .inova-entrega fieldset {border:1px solid #c7dfe0;border-radius:10px;margin:0;padding:10px;min-width:0}
 #inova-blocos .inova-entrega fieldset legend {font-size:14px;padding-inline:5px}
 #inova-blocos .inova-entrega .entrega-grade {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
+#inova-blocos .inova-entrega [data-propostas] .entrega-grade {grid-template-columns:repeat(3,minmax(0,1fr)) 38px;align-items:end;margin-bottom:8px}
+#inova-blocos .inova-entrega button[data-remover-proposta] {font-size:20px!important;text-align:center!important;justify-content:center}
+@media(max-width:700px){
+ #inova-blocos .inova-entrega [data-propostas] .entrega-grade {grid-template-columns:minmax(0,1fr) 38px}
+ #inova-blocos .inova-entrega [data-propostas] label {grid-column:1}
+ #inova-blocos .inova-entrega [data-remover-proposta] {grid-column:2;grid-row:1}
+}
 #inova-blocos .inova-entrega label {display:grid;gap:4px;min-width:0}
 #inova-blocos .inova-entrega :is(input,textarea) {width:100%;box-sizing:border-box;font-size:13px!important}
 #inova-blocos .inova-entrega textarea {resize:vertical}
@@ -236,6 +243,7 @@ export function montarEntrega(painel,client,atual,teste) {
   voltar.onclick=()=>{if(!gravando)void listar();};
   tela.innerHTML='<style>'+estilos+'</style><h2 class="entrega-titulo">'+(registro?'Ficha de entrega':'Nova entrega')+'</h2><form>'+
    '<fieldset><legend>Dados do envio (opcionais)</legend><div class="entrega-grade">'+
+   '<label style="grid-column:1/-1">Número da tarefa<input name="numero_tarefa" type="url" placeholder="Cole o link completo da tarefa" value="'+esc(d.numero_tarefa)+'"></label>'+
    input('empresa','Nome da empresa','maxlength="160"')+input('cnpj','CNPJ','maxlength="18" inputmode="numeric"')+
    input('endereco','Endereço','maxlength="500"')+
    '<label>Tipo de frete<select name="tipo_frete">'+Object.entries(fretes).map(([id,nome])=>
@@ -281,6 +289,14 @@ export function montarEntrega(painel,client,atual,teste) {
     campo.name='proposta_'+nome;campo.maxLength=100;campo.value=item[nome] || '';
     label.append(campo);linha.append(label);
    }
+   linha.insertAdjacentHTML('beforeend',botao('−','data-remover-proposta aria-label="Remover proposta comercial" title="Remover proposta comercial"'));
+   linha.querySelector('[data-remover-proposta]').onclick=()=>{
+    if([...linha.querySelectorAll('input')].some(c=>c.value.trim()) &&
+       !confirm('Remover esta proposta e os dados de venda e nota fiscal desta linha?'))return;
+    const vizinha=linha.nextElementSibling || linha.previousElementSibling;
+    linha.remove();
+    (vizinha?.querySelector('input') || q('[data-nova-proposta]')).focus();
+   };
    propostas.append(linha);
    return linha.querySelector('input');
   }
@@ -525,7 +541,7 @@ export function montarEntrega(painel,client,atual,teste) {
    item.append(remover);anexosSalvos.append(item);
   }
   function cabecalho(){
-   const dados=Object.fromEntries(['empresa','cnpj','endereco','tipo_frete','fretebras','data_envio','satisfacao',
+   const dados=Object.fromEntries(['numero_tarefa','empresa','cnpj','endereco','tipo_frete','fretebras','data_envio','satisfacao',
     'frete_motorista','frete_empresa','descarga_empresa','descarga_responsavel','descarga_valor','descarga_observacoes'].map(k=>[k,campos[k].value.trim()]));
    if(dados.tipo_frete!=='fretebras')dados.fretebras='';
    if(dados.tipo_frete!=='outros'){
