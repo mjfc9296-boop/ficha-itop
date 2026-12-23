@@ -312,18 +312,21 @@ function abrirAgenda(client,teste,painel){
  [data-agenda-pagina]{height:100%}aside>div{overflow:auto;min-height:0}
  aside article,aside nav{display:grid;grid-template-columns:2fr 1.2fr 1.1fr 1.1fr 66px;align-items:center;gap:10px;min-width:656px;padding:9px 12px}
  aside article button{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:7px}
- aside article svg{pointer-events:none}
+ aside article button,aside article button:hover{background:transparent;color:#6552b6}
+ aside article button:hover{color:#43248f}
+ aside article button:focus-visible{outline:2px solid #6552b6}
+ aside article svg{pointer-events:none;width:19px;height:19px}
  aside nav{position:sticky;top:0;background:#51418e;color:white;border-radius:8px 8px 0 0}
  aside article span:last-child{display:flex;gap:6px}
  </style><dialog aria-label="Agenda Fácil"><header>Agenda Fácil${teste?' · Teste':''}<button>Fechar</button></header>
  <main><div data-agenda-pagina><section><h2>Contatos</h2><button type="button" data-cadastrar autofocus>Cadastrar</button></section>
 
- <aside><label>Buscar contatos<input type="search" placeholder="Nome, telefone, cidade, apelido, e-mail ou observações"></label>
+ <aside><label>Buscar contatos<input type="search" placeholder="Nome, telefone, cidade, apelido, tipo ou observações"></label>
  <p aria-live="polite">Carregando contatos…</p><div></div></aside></div><div data-agenda-cadastro hidden><section><h2>Cadastrar contato</h2><button type="button" data-voltar>Voltar</button></section><form> <label>Nome *<input name="nome" required maxlength="150"></label>
  <label>Telefone *<input name="telefone" type="tel" required maxlength="40"></label>
  <label>Cidade<input name="cidade" maxlength="120"></label>
  <label>Apelido<input name="cargo" maxlength="120"></label>
- <label>E-mail<input name="email" type="email" maxlength="254"></label>
+ <label>Tipo de contato<select name="tipo_contato"><option value="">Selecione</option><option>Cliente comprador</option><option>Fornecedor</option><option>Caminhoneiro</option><option>Frete Bras</option><option>Indicador de frete</option><option>Loja</option><option>Prefeitura</option><option>Empresa de frete</option><option>Transportadora</option></select></label>
  <label>Observações<textarea name="obs" rows="2" maxlength="3000"></textarea></label>
  <label>Tipo de chave<select name="tipo_chave_pix"><option value="">Selecione</option><option>Aleatória</option><option>CPF</option><option>CNPJ</option><option>E-mail</option></select></label>
  <label>Chave Pix<input name="chave_pix" maxlength="254"></label>
@@ -363,7 +366,7 @@ function abrirAgenda(client,teste,painel){
   lista.innerHTML='<nav><span>Nome</span><span>Telefone</span><span>Cidade</span><span>Apelido</span><span>Ações</span></nav>';
   contatos.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
   for(const c of contatos){
-   if(!normalizar([c.nome,c.telefone,c.cidade,c.cargo,c.email,c.obs].join(' ')).includes(termo)
+   if(!normalizar([c.nome,c.telefone,c.cidade,c.cargo,c.tipo_contato,c.obs].join(' ')).includes(termo)
     && !(/^[+()\d .-]+$/.test(termo)&&digitos(termo)&&digitos(c.telefone).includes(digitos(termo))))continue;
    const item=document.createElement('article');
    const nome=document.createElement('strong'),ver=document.createElement('button');
@@ -377,7 +380,7 @@ function abrirAgenda(client,teste,painel){
     const ficha=detalhes.querySelector('article');
     contatoAberto=ver;
     ficha.replaceChildren();
-    for(const [key,label] of Object.entries({nome:'Nome',telefone:'Telefone',cidade:'Cidade',cargo:'Apelido',email:'E-mail',tipo_chave_pix:'Tipo de chave',chave_pix:'Chave Pix',obs:'Observações'})){
+    for(const [key,label] of Object.entries({nome:'Nome',telefone:'Telefone',cidade:'Cidade',cargo:'Apelido',tipo_contato:'Tipo de contato',tipo_chave_pix:'Tipo de chave',chave_pix:'Chave Pix',obs:'Observações'})){
      const box=document.createElement('div'),title=document.createElement('small'),value=document.createElement(key==='telefone'?'a':key==='nome'?'strong':'span');
      title.textContent=label;
      value.textContent=c[key]||'—';
@@ -403,6 +406,7 @@ function abrirAgenda(client,teste,painel){
   e.preventDefault();
   if(salvar.disabled)return;
   const contato=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
+  contato.tipo_contato ||= null;
   if(!contato.nome||!digitos(contato.telefone)){status.textContent='Informe o nome e um telefone com números.';return}
   salvar.disabled=true;voltarCadastro.disabled=true;
   status.textContent='Salvando…';
@@ -423,7 +427,7 @@ function abrirAgenda(client,teste,painel){
  (async()=>{
   try{
    if(!teste)for(let i=0;dialog.open;i+=200){
-    const {data,error}=await client.from('inova_agenda').select('id,nome,telefone,cidade,cargo,email,obs,chave_pix,tipo_chave_pix').order('id').range(i,i+199);
+    const {data,error}=await client.from('inova_agenda').select('id,nome,telefone,cidade,cargo,tipo_contato,obs,chave_pix,tipo_chave_pix').order('id').range(i,i+199);
     if(error)throw error;
     contatos.push(...data);
     if(data.length<200)break;
