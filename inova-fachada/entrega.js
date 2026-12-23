@@ -489,16 +489,6 @@ export function montarEntrega(painel,client,atual,teste) {
   const dialog=q('dialog'), lista=q('.entrega-opcoes');
   const pedido=q('[data-pedido]');
   q('[data-fechar-pedido]').onclick=()=>pedido.close();
-  lista.addEventListener('input',e=>{
-   const bloco=e.target;
-   const par=espacadorPorBloco[bloco.dataset.codigo];
-   if(!par)return;
-   const espacador=lista.querySelector('[data-codigo="'+par+'"]');
-   const quantidade=Number(bloco.value);
-   bloco.setCustomValidity(!espacador && quantidade>0?'Inclua o espaçador correspondente na venda antes de preencher a remessa.':'');
-   if(espacador && Number.isInteger(quantidade) && quantidade>=0)
-    espacador.value=String(quantidade*4);
-  });
   const corpoRemessas=q('[data-remessas]');
   function limiteRemessa(codigo,i){
    return (materiais.find(m=>m.codigo===codigo)?.quantidade || 0) -
@@ -633,18 +623,25 @@ export function montarEntrega(painel,client,atual,teste) {
     const opcoes=new Map((venda?catalogo.filter(i=>ehMaterial(i.descricao)):materiais).map(i=>[i.codigo,i]));
     for(const item of materiais)if(!opcoes.has(item.codigo))opcoes.set(item.codigo,item);
     if(!venda)for(const codigo of Object.keys(selecionados))if(!opcoes.has(codigo))opcoes.set(codigo,{codigo,descricao:'Produto fora da venda'});
+    if(!venda)for(const bloco of materiais){
+     const codigo=espacadorPorBloco[bloco.codigo];
+     if(codigo && !opcoes.has(codigo)){
+      const descricao=bloco.descricao.replace(/^blocos?/i,'ESPAÇADOR');
+      opcoes.set(codigo,{codigo,descricao,semVenda:true});
+     }
+    }
     for(const item of opcoes.values()){
      const label=document.createElement('label');
      const titulo=document.createElement('span');titulo.textContent=item.codigo+' · '+item.descricao+
       (venda?(item.fisico==null?'':' · Disponível: '+unidades.format(item.fisico-item.reservado)):
-       ' · Saldo para esta remessa: '+unidades.format(Math.max(0,limiteRemessa(item.codigo,indice))));
+       item.semVenda?' · Não vendido (0)': ' · Saldo para esta remessa: '+unidades.format(Math.max(0,limiteRemessa(item.codigo,indice))));
      const quantidade=document.createElement('input');quantidade.type='number';quantidade.min='0';quantidade.max='999999999';quantidade.step='1';
      if(!venda)quantidade.max=String(Math.max(0,limiteRemessa(item.codigo,indice)));
-     quantidade.value=selecionados[item.codigo] ?? '';quantidade.dataset.codigo=item.codigo;
+     quantidade.value=selecionados[item.codigo] ?? (item.semVenda?'0':'');quantidade.dataset.codigo=item.codigo;
      quantidade.setAttribute('aria-label','Quantidade de '+item.descricao);
      label.append(titulo,quantidade);lista.append(label);
     }
-    aviso.textContent=opcoes.size?'Informe a quantidade de cada material.':'Nenhum bloco ou espaçador cadastrado.';
+    aviso.textContent=opcoes.size?'Informe as quantidades. Espaçadores são opcionais.':'Nenhum bloco ou espaçador cadastrado.';
     q('[data-aplicar]').disabled=!opcoes.size;
     q('[data-aplicar]').onclick=()=>{
      const quantidades=[...lista.querySelectorAll('input')];
