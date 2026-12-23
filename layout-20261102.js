@@ -310,7 +310,7 @@ function abrirAgenda(client,teste,painel){
  dialog[open]{display:flex;flex-direction:column;overflow:hidden}main{width:100%;min-height:0;flex:1;overflow:auto;margin:0 auto}
  [data-agenda-pagina],aside{display:flex;flex-direction:column;min-height:0;flex:1}
  [data-agenda-pagina]{height:100%}aside>div{overflow:auto;min-height:0}
- aside article,aside nav{display:grid;grid-template-columns:2fr 1.2fr 1.1fr 1.1fr 66px;align-items:center;gap:10px;min-width:656px;padding:9px 12px}
+ aside article,aside nav{display:grid;grid-template-columns:2fr 1.2fr 1.1fr 1.1fr 102px;align-items:center;gap:10px;min-width:692px;padding:9px 12px}
  aside article button{display:grid;place-items:center;width:30px;height:30px;padding:0;border-radius:7px}
  aside article button,aside article button:hover{background:transparent;color:#6552b6}
  aside article button:hover{color:#43248f}
@@ -358,6 +358,7 @@ function abrirAgenda(client,teste,painel){
  }
  cadastrar.onclick=()=>preencher(null);
  for(const voltar of root.querySelectorAll('[data-voltar]'))voltar.onclick=()=>abrirTela(pagina,voltar.closest('[data-agenda-cadastro]')?cadastrar:contatoAberto||cadastrar);
+ const excluindo=new Set();
  const contatos=teste?(teste.agenda??=[]):[];
  const normalizar=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const digitos=s=>s.replace(/\D/g,'');
@@ -397,7 +398,30 @@ function abrirAgenda(client,teste,painel){
    }
    const editar=document.createElement('button'),acoes=document.createElement('span');
    icone(editar,'Editar','<path d="M3 21l1-5L17 3a2.83 2.83 0 0 1 4 4L8 20Z M14 6l4 4"/>');editar.onclick=()=>preencher(c);
-   acoes.append(ver,editar);item.append(acoes);
+   const excluir=document.createElement('button');
+   icone(excluir,'Excluir','<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/>');
+   editar.disabled=excluir.disabled=excluindo.has(c);
+   excluir.onclick=async()=>{
+    if(excluindo.has(c) || !confirm('Excluir o contato '+c.nome+' ('+c.telefone+')? Esta ação não pode ser desfeita.'))return;
+    excluindo.add(c);
+    editar.disabled=excluir.disabled=true;
+    let mensagem='Contato excluído.';
+    try{
+     if(!teste){
+      const {data,error}=await client.from('inova_agenda').delete().eq('id',c.id).select('id').single();
+      if(error || data?.id!==c.id)throw Error();
+     }
+     const indice=contatos.indexOf(c);
+     if(indice>=0)contatos.splice(indice,1);
+    }catch{
+     mensagem='Não foi possível confirmar a exclusão. Reabra a agenda para conferir.';
+    }finally{
+     excluindo.delete(c);
+     listar();
+     $('p').textContent+=' · '+mensagem;
+    }
+   };
+   acoes.append(ver,editar,excluir);item.append(acoes);
    lista.append(item);
   }
   const n=lista.childElementCount-1;
