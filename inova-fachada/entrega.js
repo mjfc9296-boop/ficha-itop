@@ -79,8 +79,8 @@ const estilos = `
 #inova-blocos .inova-entrega label[hidden] {display:none!important}
 #inova-blocos .entrega-paineis {display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:16px 32px;min-width:0}
 #inova-blocos .entrega-paineis .entrega-resumo {min-width:0;max-width:100%;overflow:auto}
-#inova-blocos .inova-entrega .entrega-resumo input {width:148px;min-height:26px!important;height:26px;padding:3px 7px;text-align:right;font-variant-numeric:tabular-nums}
-#inova-blocos .inova-entrega .entrega-resumo [data-negociacao] td {text-align:right!important;white-space:normal}
+#inova-blocos .inova-entrega .entrega-resumo input {width:148px;min-height:26px!important;height:26px;padding:3px 7px;text-align:center!important;margin-inline:auto;font-variant-numeric:tabular-nums}
+#inova-blocos .inova-entrega .entrega-resumo [data-negociacao] td {text-align:center!important;white-space:normal}
 #inova-blocos .inova-entrega .entrega-resumo [data-negociacao] thead th {text-align:center!important}
 #inova-blocos .inova-entrega .entrega-resumo [data-negociacao] th {white-space:normal}
 @media(max-width:520px){
@@ -88,13 +88,13 @@ const estilos = `
  #inova-blocos .inova-entrega .entrega-resumo input {width:115px}
 }
 #inova-blocos .inova-entrega .entrega-resumo table {width:max-content!important;min-width:0!important;max-width:none;table-layout:auto!important;margin-inline:auto!important}
-#inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 9px!important;border:1px solid #7474c1!important;text-align:center!important}
+#inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 9px!important;border:1px solid #c5c5eb!important;text-align:center!important}
 #inova-blocos .inova-entrega .entrega-resumo th:first-child {text-align:left!important;padding-right:12px!important}
 #inova-blocos .inova-entrega .entrega-resumo td {font-variant-numeric:tabular-nums}
-#inova-blocos .inova-entrega .entrega-resumo  :is(thead,tfoot) :is(td,th) {background:#7474c1!important;color:#09091d!important;-webkit-text-fill-color:#09091d!important;border-top:2px solid #7474c1!important;font-weight:600!important}
+#inova-blocos .inova-entrega .entrega-resumo  :is(thead,tfoot) :is(td,th) {background:#7474c1!important;color:#09091d!important;-webkit-text-fill-color:#09091d!important;border-top:2px solid #c5c5eb!important;font-weight:600!important}
 #inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(odd) > * {background:#fff!important}
 #inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(even) > * {background:#f7f2fc!important}
-#inova-blocos .inova-entrega .entrega-resumo tr[data-separador] > * {border-top:2px solid #7474c1!important}
+#inova-blocos .inova-entrega .entrega-resumo tr[data-separador] > * {border-top:2px solid #c5c5eb!important}
 @media(min-width:760px){
  #inova-blocos .inova-entrega dialog {position:fixed;inset:0 14px 0 auto;margin:auto 0;width:min(540px,51vw);height:fit-content}
  #inova-blocos .inova-entrega dialog::backdrop {background:#142b2c22}
@@ -365,13 +365,15 @@ export function montarEntrega(painel,client,atual,teste) {
    const ok=texto && total.validity.valid && percentual.validity.valid;
    const entrada=ok?Number((BigInt(centavos)*BigInt(pontos)+5000n)/10000n):0;
    q('[data-entrada]').textContent=ok?reais(entrada):'—';
-   let resultado='—';
+   let resultado='—',detalhe='';
    if(ok && entrada===centavos)resultado=reais(0);
    else if(ok && parcelas.validity.valid && Number.isSafeInteger(n) && n>0){
-    const saldo=centavos-entrada,base=Math.floor(saldo/n),extras=saldo%n;
-    resultado=extras?extras+' × '+reais(base+1)+' · '+(n-extras)+' × '+reais(base):reais(base);
+    const saldo=centavos-entrada,parcela=Math.round(saldo/n);
+    resultado=n+(n===1?' parcela de ':' parcelas de ')+reais(parcela);
+    if(parcela*n!==saldo)detalhe='Valor arredondado. Saldo exato de '+reais(saldo)+'.';
    }
    q('[data-prestacao]').textContent=resultado;
+   q('[data-prestacao]').title=detalhe;
    return {centavos:ok?centavos:null,percentual:taxa,parcelas:parcelas.value};
   }
   q('[data-negociacao]').addEventListener('input',calcularNegociacao);
