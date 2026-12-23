@@ -42,7 +42,8 @@ const estilos = `
 #inova-blocos .inova-entrega button[data-remover-proposta] {font-size:20px!important;text-align:center!important;justify-content:center}
 #inova-blocos .inova-entrega .entrega-lista :is(th,td){border:1px solid #7474c1!important;text-align:center!important;vertical-align:middle!important;padding:8px!important}
 #inova-blocos .inova-entrega .entrega-lista th{background:#e5e5fa!important;color:#28285f!important;border-bottom-width:2px!important}
-#inova-blocos .entrega-lista .entrega-barra{justify-content:center;flex-wrap:nowrap}
+#inova-blocos .entrega-lista .entrega-barra{display:grid;grid-template-columns:42px 54px 36px 98px;align-items:center;justify-content:center;gap:8px;min-width:254px}
+#inova-blocos .entrega-lista .entrega-barra button.inova-controle{display:flex;justify-content:center;align-items:center;width:100%;padding-inline:2px!important}
 #inova-blocos .entrega-situacao{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #inova-blocos .entrega-situacao i{width:14px;height:14px;border-radius:50%;border:1px solid #0003}
 #inova-blocos .inova-entrega [data-propostas] label{align-content:end}
@@ -76,14 +77,24 @@ const estilos = `
 #inova-blocos .inova-entrega legend button.inova-controle {min-height:24px;padding:2px 10px!important;font-size:12px!important}
 #inova-blocos .inova-entrega .entrega-legenda-acoes {display:flex;align-items:center;gap:6px}
 #inova-blocos .inova-entrega label[hidden] {display:none!important}
+#inova-blocos .entrega-paineis {display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:16px 32px;min-width:0}
+#inova-blocos .entrega-paineis .entrega-resumo {min-width:0;max-width:100%;overflow:auto}
+#inova-blocos .inova-entrega .entrega-resumo input {width:148px;min-height:26px!important;height:26px;padding:3px 7px;text-align:right;font-variant-numeric:tabular-nums}
+#inova-blocos .inova-entrega .entrega-resumo [data-negociacao] td {text-align:right!important;white-space:normal}
+#inova-blocos .inova-entrega .entrega-resumo [data-negociacao] thead th {text-align:center!important}
+#inova-blocos .inova-entrega .entrega-resumo [data-negociacao] th {white-space:normal}
+@media(max-width:520px){
+ #inova-blocos .inova-entrega .entrega-resumo [data-negociacao] {width:100%!important}
+ #inova-blocos .inova-entrega .entrega-resumo input {width:115px}
+}
 #inova-blocos .inova-entrega .entrega-resumo table {width:max-content!important;min-width:0!important;max-width:none;table-layout:auto!important;margin-inline:auto!important}
-#inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 9px!important;border-bottom:1px solid #dcd3ec;text-align:center!important}
+#inova-blocos .inova-entrega .entrega-resumo :is(td,th) {padding:5px 9px!important;border:1px solid #7474c1!important;text-align:center!important}
 #inova-blocos .inova-entrega .entrega-resumo th:first-child {text-align:left!important;padding-right:12px!important}
 #inova-blocos .inova-entrega .entrega-resumo td {font-variant-numeric:tabular-nums}
-#inova-blocos .inova-entrega .entrega-resumo tfoot :is(td,th) {background:#d9eeed;border-top:2px solid #8eb5b4;font-weight:600!important}
+#inova-blocos .inova-entrega .entrega-resumo  :is(thead,tfoot) :is(td,th) {background:#7474c1!important;color:#09091d!important;-webkit-text-fill-color:#09091d!important;border-top:2px solid #7474c1!important;font-weight:600!important}
 #inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(odd) > * {background:#fff!important}
 #inova-blocos .inova-entrega .entrega-resumo tbody tr:nth-child(even) > * {background:#f7f2fc!important}
-#inova-blocos .inova-entrega .entrega-resumo tr[data-separador] > * {border-top:2px solid #8eb5b4}
+#inova-blocos .inova-entrega .entrega-resumo tr[data-separador] > * {border-top:2px solid #7474c1!important}
 @media(min-width:760px){
  #inova-blocos .inova-entrega dialog {position:fixed;inset:0 14px 0 auto;margin:auto 0;width:min(540px,51vw);height:fit-content}
  #inova-blocos .inova-entrega dialog::backdrop {background:#142b2c22}
@@ -308,9 +319,16 @@ export function montarEntrega(painel,client,atual,teste) {
     '<fieldset data-arquivos><legend>Anexos da entrega (opcionais)</legend><ul data-anexos></ul><ul data-pendentes></ul><small>Selecione os arquivos abaixo e clique em Salvar entrega. Até 20 MB por arquivo.</small></fieldset>'+
     '<div class="entrega-barra">'+botao('Relatório de remessas em PDF','data-relatorio')+'</div>'+
    '<fieldset><legend>Resumo de venda e entrega</legend>'+
+    '<div class="entrega-paineis"><div class="entrega-tabela entrega-resumo"><table class="inova-tabela-sc" data-negociacao>'+
+    '<thead><tr><th colspan="2">Resumo da negociação</th></tr></thead><tbody>'+
+    '<tr><th scope="row">Valor total (R$)</th><td><input aria-label="Valor total" inputmode="decimal" name="neg_total" placeholder="0,00"></td></tr>'+
+    '<tr><th scope="row">Entrada (%)</th><td><input aria-label="Entrada (%)" inputmode="decimal" name="neg_percentual" placeholder="0"></td></tr>'+
+    '<tr><th scope="row">Valor da entrada</th><td data-entrada></td></tr>'+
+    '<tr><th scope="row">Quantidade de parcelas</th><td><input aria-label="Quantidade de parcelas" type="number" min="1" step="1" inputmode="numeric" name="neg_parcelas"></td></tr>'+
+    '</tbody><tfoot><tr><th scope="row">Valor das parcelas</th><td aria-live="polite" data-prestacao></td></tr></tfoot></table></div>'+
     '<div class="entrega-tabela entrega-resumo" tabindex="0" aria-label="Resumo de venda e entrega"><table class="inova-tabela-sc">'+
     '<thead><tr data-cabecalho-resumo></tr></thead>'+
-    '<tbody data-resumo></tbody><tfoot><tr data-total-blocos></tr></tfoot></table></div><p data-aviso-remessa role="status"></p></fieldset>'+
+    '<tbody data-resumo></tbody><tfoot><tr data-total-blocos></tr></tfoot></table></div></div><p data-aviso-remessa role="status"></p></fieldset>'+
    '<fieldset><legend>Descarga</legend><div class="entrega-grade">'+
    input('descarga_empresa','Empresa contratada','maxlength="160"')+
    input('descarga_responsavel','Responsável','maxlength="160"')+
@@ -328,6 +346,40 @@ export function montarEntrega(painel,client,atual,teste) {
    '<dialog data-pedido aria-labelledby="entrega-pedido-titulo"><h2 id="entrega-pedido-titulo">Pedido total</h2>'+
    '<div class="entrega-tabela" data-itens-pedido></div>'+botao('Fechar','data-fechar-pedido')+'</dialog>';
   const form=q('form'), campos=form.elements, mensagem=form.querySelector(':scope > [role=status]');
+  const total=campos.neg_total,percentual=campos.neg_percentual,parcelas=campos.neg_parcelas;
+  const moeda=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+  const reais=centavos=>moeda.format(centavos/100);
+  const anterior=d.negociacao || {};
+  if(anterior.centavos!=null)total.value=reais(anterior.centavos);
+  percentual.value=anterior.percentual ?? '';
+  parcelas.value=anterior.parcelas ?? '';
+  function calcularNegociacao(){
+   const texto=total.value.trim().replace(/^R\$\s*/i,'');
+   const taxa=percentual.value.trim().replace(/\s*%$/,'');
+   const valor=texto.replace(/\.(?=\d{3}(?:\.|,|$))/g,'').replace(',','.');
+   const pontos=Math.round(Number(taxa.replace(',','.'))*100);
+   const centavos=Math.round(Number(valor)*100);
+   const n=parcelas.valueAsNumber;
+   total.setCustomValidity(!total.value.trim() || (/^(?:\d{1,3}(?:\.\d{3})+|\d+)(?:[.,]\d{1,2})?$/.test(texto) && Number.isSafeInteger(centavos))?'':'Informe um valor como 1.500,00.');
+   percentual.setCustomValidity(!percentual.value.trim() || (/^\d+(?:[.,]\d{1,2})?$/.test(taxa) && pontos<=10000)?'':'Informe uma entrada de 0 a 100%.');
+   const ok=texto && total.validity.valid && percentual.validity.valid;
+   const entrada=ok?Number((BigInt(centavos)*BigInt(pontos)+5000n)/10000n):0;
+   q('[data-entrada]').textContent=ok?reais(entrada):'—';
+   let resultado='—';
+   if(ok && entrada===centavos)resultado=reais(0);
+   else if(ok && parcelas.validity.valid && Number.isSafeInteger(n) && n>0){
+    const saldo=centavos-entrada,base=Math.floor(saldo/n),extras=saldo%n;
+    resultado=extras?extras+' × '+reais(base+1)+' · '+(n-extras)+' × '+reais(base):reais(base);
+   }
+   q('[data-prestacao]').textContent=resultado;
+   return {centavos:ok?centavos:null,percentual:taxa,parcelas:parcelas.value};
+  }
+  q('[data-negociacao]').addEventListener('input',calcularNegociacao);
+  total.onblur=()=>{
+   const {centavos}=calcularNegociacao();
+   if(centavos!=null)total.value=reais(centavos);
+  };
+  calcularNegociacao();
   const propostas=q('[data-propostas]');
   function adicionarProposta(item={}){
    const linha=document.createElement('div');
@@ -628,6 +680,7 @@ export function montarEntrega(painel,client,atual,teste) {
    dados.propostas=dados.documentos_proposta.map(p=>p.comercial).filter(Boolean);
    dados.cnpj=dados.cnpj.replace(/\D/g,'');
    if(dados.cnpj.length===11){dados.cpf=dados.cnpj;dados.cnpj='';}
+   dados.negociacao=calcularNegociacao();
    return dados;
   }
   function coletar(salvando=false){
