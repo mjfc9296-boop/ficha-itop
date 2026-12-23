@@ -365,7 +365,10 @@ function abrirAgenda(client,teste,painel){
  function listar(){
   const termo=normalizar(busca.value.trim());
   lista.innerHTML='<nav><span>Nome</span><span>Telefone</span><span>Cidade</span><span>Tipo de contato</span><span>Ações</span></nav>';
+  const totaisPorTipo=new Map();
+  for(const {tipo_contato:tipo} of contatos)totaisPorTipo.set(tipo,(totaisPorTipo.get(tipo)||0)+1);
   contatos.sort((a,b)=>Number(!a.tipo_contato)-Number(!b.tipo_contato)
+   || totaisPorTipo.get(b.tipo_contato)-totaisPorTipo.get(a.tipo_contato)
    || (a.tipo_contato||'').localeCompare(b.tipo_contato||'','pt-BR')
    || a.nome.localeCompare(b.nome,'pt-BR'));
   for(const c of contatos){
