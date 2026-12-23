@@ -363,8 +363,10 @@ function abrirAgenda(client,teste,painel){
  const digitos=s=>s.replace(/\D/g,'');
  function listar(){
   const termo=normalizar(busca.value.trim());
-  lista.innerHTML='<nav><span>Nome</span><span>Telefone</span><span>Cidade</span><span>Apelido</span><span>Ações</span></nav>';
-  contatos.sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  lista.innerHTML='<nav><span>Nome</span><span>Telefone</span><span>Cidade</span><span>Tipo de contato</span><span>Ações</span></nav>';
+  contatos.sort((a,b)=>Number(!a.tipo_contato)-Number(!b.tipo_contato)
+   || (a.tipo_contato||'').localeCompare(b.tipo_contato||'','pt-BR')
+   || a.nome.localeCompare(b.nome,'pt-BR'));
   for(const c of contatos){
    if(!normalizar([c.nome,c.telefone,c.cidade,c.cargo,c.tipo_contato,c.obs].join(' ')).includes(termo)
     && !(/^[+()\d .-]+$/.test(termo)&&digitos(termo)&&digitos(c.telefone).includes(digitos(termo))))continue;
@@ -390,7 +392,7 @@ function abrirAgenda(client,teste,painel){
     abrirTela(detalhes,detalhes.querySelector('button'));
    };
    item.append(nome);
-   for(const valor of [c.telefone,c.cidade,c.cargo]){
+   for(const valor of [c.telefone,c.cidade,c.tipo_contato]){
     const cel=document.createElement('span');cel.textContent=valor||'—';item.append(cel);
    }
    const editar=document.createElement('button'),acoes=document.createElement('span');
