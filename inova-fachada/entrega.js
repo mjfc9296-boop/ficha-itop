@@ -309,7 +309,9 @@ export function montarEntrega(painel,client,atual,teste) {
 
    '<fieldset><legend>Dados do envio (opcionais)</legend><div class="entrega-grade">'+
 
-   input('empresa','Nome da empresa','maxlength="160"')+input('cnpj','CNPJ ou CPF','maxlength="18" inputmode="numeric"')+
+   input('empresa','Nome da empresa','maxlength="160"')+'<div>'+input('cnpj','CNPJ ou CPF','maxlength="18" inputmode="numeric" autocomplete="off"')+
+   (registro?botao('Salvar CPF/CNPJ','data-salvar-documento hidden'):'')+
+   '<small data-aviso-documento role="status" style="display:block"></small></div>'+
    input('endereco','Endereço','maxlength="500"')+
    '<label>Tipo de frete<select name="tipo_frete">'+Object.entries(fretes).map(([id,nome])=>
     '<option value="'+id+'" '+(id===tipoFrete(d)?'selected':'')+'>'+nome+'</option>').join('')+'</select></label>'+
@@ -440,7 +442,43 @@ export function montarEntrega(painel,client,atual,teste) {
   campos.tipo_frete.addEventListener('change',atualizarFrete);
   atualizarFrete();
   campos.cnpj.value=formatarDocumento(d.cpf || d.cnpj);
+  const avisoDoc=q('[data-aviso-documento]'),salvarDoc=q('[data-salvar-documento]');
+  const digitosDoc=()=>campos.cnpj.value.replace(/\D/g,'');
+  function documento(){
+   const valor=digitosDoc();
+   if(valor && ![11,14].includes(valor.length))throw Error('Informe 11 dígitos para CPF ou 14 para CNPJ.');
+   return valor.length===11?{cpf:valor,cnpj:''}:{cnpj:valor};
+  }
+  if(salvarDoc)salvarDoc.onclick=async()=>{
+   if(gravando)return;
+   let doc;
+   try{doc=documento();}catch(e){avisoDoc.textContent=e.message;campos.cnpj.focus();return;}
+   if(!digitosDoc() && !confirm('Remover o documento salvo nesta entrega?'))return;
+   const dados={...registro.dados,...doc};
+   if(!doc.cpf)delete dados.cpf;
+   const revisao=registro.revisao+1;
+   gravando=true;campos.cnpj.readOnly=true;voltar.disabled=salvarDoc.disabled=true;
+   const enviar=form.querySelector('[type=submit]');
+   enviar.disabled=true;
+   avisoDoc.textContent='Salvando documento…';
+   try{
+    if(!teste){
+     const {data,error}=await client.from(tabela).update({dados,revisao}).eq('id',id)
+      .eq('revisao',registro.revisao).select('revisao,dados').maybeSingle();
+     if(error)throw Error('Falha ao salvar o documento. Confira sua conexão e permissão.');
+     if(!data)throw Error('Ficha alterada ou indisponível. Reabra a entrega e tente novamente.');
+     if(data.revisao!==revisao || (data.dados.cpf || '')!==(doc.cpf || '') || data.dados.cnpj!==doc.cnpj)
+      throw Error('O banco não confirmou o documento. Reabra a ficha para conferir.');
+    }
+    Object.assign(registro,{dados,revisao});
+    salvarDoc.hidden=true;
+    avisoDoc.textContent='Documento salvo. Para outras mudanças, use Salvar entrega.';
+   }catch(e){avisoDoc.textContent=e.message;}
+   finally{gravando=false;campos.cnpj.readOnly=false;voltar.disabled=salvarDoc.disabled=enviar.disabled=false;}
+  };
   campos.cnpj.oninput=()=>{
+   avisoDoc.textContent='';
+   if(salvarDoc)salvarDoc.hidden=digitosDoc()===(registro.dados.cpf || registro.dados.cnpj || '');
    const campo=campos.cnpj;
    const antes=campo.value.slice(0,campo.selectionStart).replace(/\D/g,'').length;
    campo.value=formatarDocumento(campo.value);
@@ -689,7 +727,7 @@ export function montarEntrega(painel,client,atual,teste) {
    item.append(remover);(deMotorista(a)?q('[data-recibos-salvos]'):anexosSalvos).append(item);
   }
   function cabecalho(){
-   const dados=Object.fromEntries(['empresa','cnpj','endereco','tipo_frete','fretebras','data_envio','satisfacao',
+   const dados=Object.fromEntries(['empresa','endereco','tipo_frete','fretebras','data_envio','satisfacao',
     'frete_motorista','tipo_caminhao','placa','valor_frete','pix_frete','pix_carga','pix_descarga','frete_empresa','descarga_empresa','descarga_responsavel','descarga_valor','descarga_observacoes'].map(k=>[k,campos[k].value.trim()]));
    if(dados.tipo_frete!=='fretebras')dados.fretebras='';
    if(dados.tipo_frete!=='outros'){
@@ -701,14 +739,13 @@ export function montarEntrega(painel,client,atual,teste) {
    }).filter(p=>p.link || p.comercial || p.venda || p.nota);
    dados.numero_tarefa=dados.documentos_proposta.find(p=>p.link)?.link || '';
    dados.propostas=dados.documentos_proposta.map(p=>p.comercial).filter(Boolean);
-   dados.cnpj=dados.cnpj.replace(/\D/g,'');
-   if(dados.cnpj.length===11){dados.cpf=dados.cnpj;dados.cnpj='';}
+   Object.assign(dados,documento());
    dados.negociacao=calcularNegociacao();
    return dados;
   }
   function coletar(salvando=false){
    const dados=cabecalho();
-   if(!dados.cpf && campos.cnpj.value.trim() && !/^\d{14}$/.test(dados.cnpj))throw Error('Preencha 11 dígitos do CPF ou 14 do CNPJ ou deixe o campo vazio.');
+
    if(!materiais.length || materiais.length>100)throw Error('Selecione de 1 a 100 materiais com quantidade.');
    const erroRemessas=mostrarResumo();
    if(erroRemessas)throw Error(erroRemessas);
@@ -780,7 +817,9 @@ export function montarEntrega(painel,client,atual,teste) {
     }else{
      const consulta=registro?client.from(tabela).update({dados,revisao}).eq('id',id).eq('revisao',registro.revisao):
       client.from(tabela).insert({id,dados});
-     const {data,error}=await consulta.select('id');
+     const {data,error}=await consulta.select('id,dados');
+     if(data?.length && (data[0].dados.cnpj!==dados.cnpj || (data[0].dados.cpf || '')!==(dados.cpf || '')))
+      throw Error('O banco não confirmou o documento. Reabra a entrega para conferir.');
      if(error || !data?.length)throw Error('Não foi possível confirmar o salvamento. Confira a lista antes de enviar novamente.');
     }
     if(atual()){pagina=0;void listar();}
