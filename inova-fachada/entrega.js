@@ -24,6 +24,7 @@ const ehBloco = item => Object.hasOwn(espacadorPorBloco,item.codigo) || /^blocos
 const fretes = {proprio:'Próprio',fretebras:'Fretebras',outros:'Outros'};
 const moeda = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const comprovanteDescarga = 'Comprovante de pagamento da descarga';
+const recibosMotorista={frete:'Comprovante de pagamento do frete',carga:'Comprovante de pagamento da carga',descarga:comprovanteDescarga};
 const tipoFrete = dados => dados.tipo_frete || (dados.fretebras?'fretebras':'proprio');
 const nomesRemessa = ['Primeira remessa','Segunda remessa','Terceira remessa'];
 const nomeRemessa = i => nomesRemessa[i] || (i+1)+'ª remessa';
@@ -77,6 +78,10 @@ const estilos = `
 #inova-blocos .inova-entrega legend button.inova-controle {min-height:24px;padding:2px 10px!important;font-size:12px!important}
 #inova-blocos .inova-entrega .entrega-legenda-acoes {display:flex;align-items:center;gap:6px}
 #inova-blocos .inova-entrega label[hidden] {display:none!important}
+#inova-blocos .inova-entrega [data-motorista] {border-color:#c5c5eb;gap:12px}
+#inova-blocos .inova-entrega [data-motorista] button.inova-controle {text-align:center}
+#inova-blocos .inova-entrega [data-motorista] ul:empty {display:none}
+#inova-blocos .inova-entrega [data-motorista] li {overflow-wrap:anywhere}
 #inova-blocos .entrega-paineis {display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:16px 32px;min-width:0}
 #inova-blocos .entrega-paineis .entrega-resumo {min-width:0;max-width:100%;overflow:auto}
 #inova-blocos .inova-entrega .entrega-resumo input {width:148px;min-height:26px!important;height:26px;padding:3px 7px;text-align:center!important;margin-inline:auto;font-variant-numeric:tabular-nums}
@@ -125,8 +130,8 @@ function gerarPdf(dados, indice) {
  if(dados.documentos_proposta?.length){
   for(const p of dados.documentos_proposta)escrever([p.comercial && 'Proposta comercial: '+p.comercial,p.venda && 'Proposta de venda: '+p.venda,p.nota && 'Nota fiscal: '+p.nota].filter(Boolean).join(' | '));
  }else if(dados.propostas?.length)escrever('Propostas comerciais: '+dados.propostas.join(', '));
+ if(dados.frete_motorista)escrever('Motorista: '+dados.frete_motorista);
  if(tipoFrete(dados)==='outros'){
-  escrever('Motorista: '+(dados.frete_motorista || '—'));
   escrever('Empresa do frete: '+(dados.frete_empresa || '—'));
  }
  if(tipoFrete(dados)==='fretebras')escrever('Número do frete: '+(dados.fretebras || '—'));
@@ -310,7 +315,7 @@ export function montarEntrega(painel,client,atual,teste) {
     '<option value="'+id+'" '+(id===tipoFrete(d)?'selected':'')+'>'+nome+'</option>').join('')+'</select></label>'+
    '<label data-numero-frete>Número do frete<input name="fretebras" maxlength="240" value="'+esc(d.fretebras)+'"></label>'+
    input('data_envio','Data de envio','type="date"')+
-   input('frete_motorista','Motorista','maxlength="160"')+input('frete_empresa','Empresa do frete','maxlength="160"')+
+   input('frete_empresa','Empresa do frete','maxlength="160"')+
    '</div></fieldset>'+
    '<fieldset><legend>Propostas comerciais (opcionais)</legend><div data-propostas></div>'+
    botao('+','data-nova-proposta aria-label="Adicionar proposta comercial"')+'</fieldset>'+
@@ -329,11 +334,24 @@ export function montarEntrega(painel,client,atual,teste) {
     '<div class="entrega-tabela entrega-resumo" tabindex="0" aria-label="Resumo de venda e entrega"><table class="inova-tabela-sc">'+
     '<thead><tr data-cabecalho-resumo></tr></thead>'+
     '<tbody data-resumo></tbody><tfoot><tr data-total-blocos></tr></tfoot></table></div></div><p data-aviso-remessa role="status"></p></fieldset>'+
+   '<fieldset data-motorista><legend>Resumo motorista contratado</legend><div class="entrega-grade">'+
+   input('frete_motorista','Nome do motorista','maxlength="160"')+
+   input('tipo_caminhao','Tipo de caminhão','maxlength="100"')+
+   input('placa','Placa','maxlength="10"')+
+   input('valor_frete','Valor do frete (R$)','type="number" min="0" step="0.01" inputmode="decimal"')+
+   '</div><div class="entrega-grade">'+
+   [['pix_frete','Pix do frete'],['pix_carga','Pix da carga'],['pix_descarga','Pix da descarga']].map(([nome,rotulo])=>
+    '<label>'+rotulo+'<textarea rows="1" name="'+nome+'" autocomplete="off" spellcheck="false" style="text-transform:none!important">'+esc(d[nome])+'</textarea></label>').join('')+
+   '</div><div class="entrega-grade">'+
+   Object.keys(recibosMotorista).map(grupo=>botao('Anexar comprovante '+(grupo==='frete'?'do ':'da ')+grupo,'data-recibo="'+grupo+'"')+
+    '<input hidden type="file" name="'+grupo+'" accept="application/pdf,'+imagens+'">').join('')+
+   '</div><small>PDF ou imagem de até 20 MB por arquivo. Clique em Salvar entrega para concluir.</small>'+
+   '<ul data-recibos-salvos></ul><ul data-recibos-pendentes></ul></fieldset>'+
    '<fieldset><legend>Descarga</legend><div class="entrega-grade">'+
    input('descarga_empresa','Empresa contratada','maxlength="160"')+
    input('descarga_responsavel','Responsável','maxlength="160"')+
    input('descarga_valor','Valor pago (R$)','type="number" min="0" step="0.01" inputmode="decimal"')+
-   '<label>'+comprovanteDescarga+'<input type="file" name="descarga" accept="application/pdf,'+imagens+'"></label>'+
+
    '</div>'+
    '<label>Observações da descarga (WhatsApp)<textarea name="descarga_observacoes" rows="4">'+esc(d.descarga_observacoes)+'</textarea></label></fieldset>'+
    '<fieldset><legend>Comprovantes, nota fiscal, satisfação e fotos (opcionais)</legend><div class="entrega-grade">'+
@@ -414,7 +432,7 @@ export function montarEntrega(painel,client,atual,teste) {
    const externo=campos.tipo_frete.value==='fretebras';
    q('[data-numero-frete]').hidden=!externo;
    const outros=campos.tipo_frete.value==='outros';
-   for(const campo of [campos.frete_motorista,campos.frete_empresa]){
+   for(const campo of [campos.frete_empresa]){
     campo.closest('label').hidden=!outros;
     campo.disabled=!outros;
    }
@@ -615,16 +633,20 @@ export function montarEntrega(painel,client,atual,teste) {
    }catch{aviso.textContent='Não foi possível consultar os materiais.';}
   }
   const anexosSalvos=q('[data-anexos]'),salvos=[...(d.anexos || [])],pendentes=[];
+  for(const b of form.querySelectorAll('[data-recibo]'))b.onclick=()=>campos[b.dataset.recibo].click();
+  const deMotorista=a=>Object.hasOwn(recibosMotorista,a.grupo);
   function mostrarAnexos(){
    const ul=q('[data-pendentes]');
+   const recibos=q('[data-recibos-pendentes]');
+   recibos.replaceChildren();
    ul.replaceChildren();
-   if(!salvos.length && !pendentes.length)ul.textContent='Nenhum anexo incluído.';
+   if(![...salvos,...pendentes].some(a=>!deMotorista(a)))ul.textContent='Nenhum anexo incluído.';
    for(const anexo of pendentes){
     const li=document.createElement('li'),b=document.createElement('button');
-    li.textContent=(grupos[anexo.grupo] || comprovanteDescarga)+' · '+anexo.file.name+' (aguardando salvamento) ';
+    li.textContent=(grupos[anexo.grupo] || recibosMotorista[anexo.grupo] || 'Anexo')+' · '+anexo.file.name+' (aguardando salvamento) ';
     b.type='button';b.className='inova-controle';b.textContent='Remover';
     b.onclick=()=>{pendentes.splice(pendentes.indexOf(anexo),1);mostrarAnexos();};
-    li.append(b);ul.append(li);
+    li.append(b);(deMotorista(anexo)?recibos:ul).append(li);
    }
   }
   for(const campo of form.querySelectorAll('input[type=file]')){
@@ -640,12 +662,12 @@ export function montarEntrega(painel,client,atual,teste) {
      pendentes.push({grupo:campo.name,file});
     }
     campo.value='';mostrarAnexos();
-    q('[data-arquivos]').scrollIntoView({block:'nearest'});
+    (campo.closest('[data-motorista]') || q('[data-arquivos]')).scrollIntoView({block:'nearest'});
    };
   }
   mostrarAnexos();
   for(const a of salvos){
-   const item=document.createElement('li');item.textContent=(a.grupo==='descarga'?comprovanteDescarga:grupos[a.grupo] || 'Anexo')+' · ';
+   const item=document.createElement('li');item.textContent=(recibosMotorista[a.grupo] || grupos[a.grupo] || 'Anexo')+' · ';
    const b=document.createElement('button');b.type='button';b.className='inova-controle';b.textContent='Baixar '+a.nome;
    b.onclick=async()=>{
     b.disabled=true;
@@ -664,14 +686,13 @@ export function montarEntrega(painel,client,atual,teste) {
     if(!confirm('Retirar '+a.nome+' ao salvar a entrega?'))return;
     salvos.splice(salvos.indexOf(a),1);item.remove();mostrarAnexos();
    };
-   item.append(remover);anexosSalvos.append(item);
+   item.append(remover);(deMotorista(a)?q('[data-recibos-salvos]'):anexosSalvos).append(item);
   }
   function cabecalho(){
    const dados=Object.fromEntries(['empresa','cnpj','endereco','tipo_frete','fretebras','data_envio','satisfacao',
-    'frete_motorista','frete_empresa','descarga_empresa','descarga_responsavel','descarga_valor','descarga_observacoes'].map(k=>[k,campos[k].value.trim()]));
+    'frete_motorista','tipo_caminhao','placa','valor_frete','pix_frete','pix_carga','pix_descarga','frete_empresa','descarga_empresa','descarga_responsavel','descarga_valor','descarga_observacoes'].map(k=>[k,campos[k].value.trim()]));
    if(dados.tipo_frete!=='fretebras')dados.fretebras='';
    if(dados.tipo_frete!=='outros'){
-    dados.frete_motorista='';
     dados.frete_empresa='';
    }
    dados.documentos_proposta=[...propostas.children].map(linha=>{
