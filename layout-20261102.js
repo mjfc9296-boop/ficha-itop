@@ -326,7 +326,7 @@ function abrirAgenda(client,teste,painel){
  <label>Telefone *<input name="telefone" type="tel" required maxlength="40"></label>
  <label>Cidade<input name="cidade" maxlength="120"></label>
  <label>Apelido<input name="cargo" maxlength="120"></label>
- <label>Tipo de contato<select name="tipo_contato"><option value="">Selecione</option><option>Cliente comprador</option><option>Fornecedor</option><option>Caminhoneiro</option><option>Frete Bras</option><option>Indicador de frete</option><option>Loja</option><option>Prefeitura</option><option>Empresa de frete</option><option>Transportadora</option></select></label>
+ <label>Tipo de contato<select name="tipo_contato"><option value="">Selecione</option><option>Cliente comprador</option><option>Fornecedor</option><option>Caminhoneiro</option><option>Frete Bras</option><option>Indicador de frete</option><option>Loja</option><option>Prefeitura</option><option>Empresa de frete</option><option>Transportadora</option><option>Químicos</option><option>Empresas de entregas</option></select></label>
  <label>Observações<textarea name="obs" rows="2" maxlength="3000"></textarea></label>
  <label>Tipo de chave<select name="tipo_chave_pix"><option value="">Selecione</option><option>Aleatória</option><option>CPF</option><option>CNPJ</option><option>E-mail</option></select></label>
  <label>Chave Pix<input name="chave_pix" maxlength="254"></label>
