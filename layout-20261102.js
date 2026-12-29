@@ -537,6 +537,7 @@ function abrirAgenda(client,teste,painel){
     ],
    ];
    const filmes = [
+    ['Paredes Prontas','paredes','0:45',7776346],
     ['Fiadas','fiadas','0:29',4429487],
     ['Vigas aéreas','vigas','0:34',5775750],
     ['Vigas aéreas 2','vigas2','0:31',5361366],
@@ -545,7 +546,14 @@ function abrirAgenda(client,teste,painel){
    ];
    const estilo = document.createElement('style');
    estilo.textContent = `
-    #inova-merchan-conteudo.videoteca{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:20px 16px;align-items:start;max-width:1330px;margin:18px auto}
+    #inova-merchan-conteudo.videoteca{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 16px;align-items:start;max-width:1330px;margin:18px auto}
+    #inova-merchan-conteudo .filme-cartao{display:grid;min-width:0;gap:8px;align-content:start}
+    #inova-merchan-conteudo .filme-cartao .filme>span:last-child{min-height:2.6em}
+    #inova-merchan-conteudo .filme-acoes{display:grid;grid-template-columns:1fr 1.4fr;gap:5px}
+    #inova-merchan-conteudo .filme-acoes button{background:#543398!important;color:white!important;-webkit-text-fill-color:white!important;box-shadow:none!important;border:none!important;border-radius:8px!important;font:600 13px system-ui!important;padding:8px 2px!important;cursor:pointer;min-height:38px}
+    #inova-merchan-conteudo .filme-acoes button:last-child{background:#08764d!important}
+    #inova-merchan-conteudo .filme-acoes button:hover{filter:brightness(1.15)}
+    @media(max-width:450px){#inova-merchan-conteudo .filme-acoes{grid-template-columns:1fr}}
     #inova-merchan-conteudo .filme{display:grid;gap:10px;width:100%;min-width:0;padding:0!important;background:none!important;color:#124d45!important;-webkit-text-fill-color:#124d45!important;border:none!important;box-shadow:none!important;text-align:left;font:600 16px/1.3 system-ui;cursor:pointer}
     #inova-merchan-conteudo .cartaz{position:relative;display:block;aspect-ratio:9/16;overflow:hidden;background:#162b2b;border-radius:12px;box-shadow:0 4px 12px #092f302b}
     #inova-merchan-conteudo .cartaz img{height:100%;max-height:none;object-fit:cover}
@@ -559,11 +567,85 @@ function abrirAgenda(client,teste,painel){
     #inova-blocos .inova-cinema video{display:block;width:min(94vw,46.125dvh);height:min(167.11vw,82dvh);object-fit:contain;background:black}
     #inova-blocos .inova-cinema video.horizontal{width:min(94vw,145.77dvh);height:min(52.875vw,82dvh)}
     #inova-blocos .inova-cinema [role=status]:not(:empty){display:block;padding:12px;max-width:88vw}
-    @media(max-width:580px){#inova-merchan-conteudo.videoteca{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}#inova-merchan-conteudo .filme{font-size:14px}}
+    @media(min-width:1270px){#inova-merchan-conteudo.videoteca{grid-template-columns:repeat(6,minmax(0,1fr))}}
+    @media(max-width:790px){#inova-merchan-conteudo.videoteca{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}#inova-merchan-conteudo .filme{font-size:14px}}
    `;
    area.append(estilo);
    const tabelaVideos='inova_merchan_videos';
-   async function reproduzir([titulo,idVideo,,bytes]){
+   async function arquivoFilme([titulo,idVideo,,bytes],signal){
+    let blob;
+    if(bytes){
+     const {data,error}=await window.itopAuthClient.from(tabelaVideos).select('parte,conteudo')
+      .eq('video',idVideo).gte('parte',0).order('parte').abortSignal(signal);
+     if(error || !data?.length || data.some((p,i)=>p.parte!==i))throw Error();
+     blob=new Blob(data.map(p=>Uint8Array.from(atob(p.conteudo),c=>c.charCodeAt(0))),{type:'video/mp4'});
+     if(blob.size!==bytes)throw Error();
+    }else{
+     const resposta=await fetch('inova-fachada/merchan/'+idVideo+'.mp4',{signal});
+     if(!resposta.ok)throw Error();
+     blob=await resposta.blob();
+     if(!blob.size || blob.type.includes('html'))throw Error();
+    }
+    return new File([blob],titulo+'.mp4',{type:'video/mp4'});
+   }
+   function baixarFilme(arquivo){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(arquivo);
+    a.download=arquivo.name;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+   }
+   function cartaoFilme(filme,item){
+    const cartao=document.createElement('div');
+    cartao.className='filme-cartao';
+    cartao.innerHTML='<div class="filme-acoes"><button type="button">Baixar</button><button type="button">WhatsApp</button></div><small role="status"></small>';
+    cartao.prepend(item);
+    const [baixar,compartilhar]=cartao.querySelectorAll('.filme-acoes button');
+    const aviso=cartao.querySelector('small[role]');
+    baixar.setAttribute('aria-label','Baixar '+filme[0]);
+    compartilhar.setAttribute('aria-label','Compartilhar '+filme[0]+' no WhatsApp');
+    let pronto;
+    function alternativa(arquivo){
+     baixarFilme(arquivo);
+     const abrir=document.createElement('a');
+     abrir.href='https://wa.me/?text='+encodeURIComponent('Inova Blocos — '+filme[0]);
+     abrir.target='_blank';abrir.rel='noopener';abrir.textContent='Abrir WhatsApp';
+     aviso.replaceChildren('Anexe o vídeo baixado à conversa. ',abrir);
+    }
+    async function executar(enviar){
+     baixar.disabled=compartilhar.disabled=true;
+     aviso.textContent='Preparando vídeo…';
+     let arquivo=pronto;
+     try{
+      if(!arquivo)arquivo=await arquivoFilme(filme,new AbortController().signal);
+      if(!cartao.isConnected)return;
+      aviso.textContent='';
+      if(!enviar){baixarFilme(arquivo);return;}
+      const dados={files:[arquivo]};
+      if(!navigator.share || !navigator.canShare?.(dados)){alternativa(arquivo);return;}
+      if(!pronto && navigator.userActivation?.isActive===false){
+       pronto=arquivo;
+       aviso.textContent='Vídeo pronto. Toque de novo em WhatsApp e escolha o aplicativo.';
+       return;
+      }
+      aviso.textContent='Escolha WhatsApp no menu de compartilhamento.';
+      await navigator.share(dados);
+      aviso.textContent='';
+     }catch(e){
+      if(e.name==='AbortError')aviso.textContent='';
+      else if(enviar && arquivo)alternativa(arquivo);
+      else aviso.textContent='Não foi possível carregar o arquivo. Tente novamente.';
+     }finally{
+      if(pronto && !aviso.textContent.startsWith('Vídeo pronto'))pronto=null;
+      baixar.disabled=compartilhar.disabled=false;
+     }
+    }
+    baixar.onclick=()=>executar(false);
+    compartilhar.onclick=()=>executar(true);
+    return cartao;
+   }
+   async function reproduzir(filme){
+    const [titulo,idVideo,,bytes]=filme;
     const janela=document.createElement('dialog');
     janela.className='inova-cinema';
     janela.setAttribute('aria-label',titulo);
@@ -588,12 +670,8 @@ function abrirAgenda(client,teste,painel){
     player.onerror=()=>{aviso.textContent='Não foi possível reproduzir o vídeo. Feche e tente novamente.';};
     try{
      if(bytes){
-      const {data,error}=await window.itopAuthClient.from(tabelaVideos).select('parte,conteudo')
-       .eq('video',idVideo).gte('parte',0).order('parte').abortSignal(abortar.signal);
+      const blob=await arquivoFilme(filme,abortar.signal);
       if(!janela.open || !janela.isConnected)return;
-      if(error || !data?.length || data.some((p,i)=>p.parte!==i))throw Error();
-      const blob=new Blob(data.map(p=>Uint8Array.from(atob(p.conteudo),c=>c.charCodeAt(0))),{type:'video/mp4'});
-      if(blob.size!==bytes)throw Error();
       url=URL.createObjectURL(blob);
      }
      player.src=url || 'inova-fachada/merchan/'+idVideo+'.mp4';
@@ -613,7 +691,7 @@ function abrirAgenda(client,teste,painel){
      item.innerHTML='<span class="cartaz"><img alt=""><svg aria-hidden="true" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="white"/><path d="M16 11L30 20L16 29Z" fill="#005648"/></svg><small>'+tempo+'</small></span><span>'+titulo+'</span>';
      item.onclick=()=>reproduzir(filme);
      capas.set(slug,item.querySelector('img'));
-     conteudo.append(item);
+     conteudo.append(cartaoFilme(filme,item));
     }
     try{
      const {data,error}=await window.itopAuthClient.from(tabelaVideos).select('video,conteudo').eq('parte',-1);
