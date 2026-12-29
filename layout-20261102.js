@@ -552,6 +552,13 @@ function abrirAgenda(client,teste,painel){
     #inova-merchan-conteudo.videoteca{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 16px;align-items:start;max-width:1330px;margin:18px auto}
     #inova-merchan-conteudo .filme-cartao{display:grid;min-width:0;gap:8px;align-content:start}
     #inova-merchan-conteudo .filme-cartao .filme>span:last-child{min-height:2.6em}
+    #inova-merchan-conteudo .filme>span:last-child,#inova-merchan-conteudo figcaption{text-align:center!important;display:block;width:100%;line-height:1.35}
+    #inova-merchan-conteudo figure.filme-cartao{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+    #inova-merchan-conteudo figure.filme-cartao>:is(a,button){display:block;aspect-ratio:3/2;width:100%;overflow:hidden;border-radius:7px;cursor:pointer;padding:0!important;border:none!important;box-shadow:none!important;background:#eef4f4!important}
+    #inova-merchan-conteudo figure.filme-cartao img{width:100%!important;height:100%!important;max-height:none!important;object-fit:cover!important;object-position:center top}
+    #inova-merchan-conteudo figure.filme-cartao label{top:8px;right:8px}
+    #inova-merchan-conteudo figure.filme-cartao:has(:checked)>:is(a,button){outline:3px solid #7340cc}
+    #inova-merchan-conteudo figure small:empty{display:none}
     #inova-merchan-conteudo .filme-cartao{position:relative}
     #inova-merchan-conteudo .filme-cartao label{position:absolute;top:0;right:0;z-index:2;padding:11px;cursor:pointer}
     #inova-merchan-conteudo .filme-cartao input{appearance:auto!important;width:21px!important;height:21px!important;min-height:21px!important;margin:0;accent-color:#6736bf;cursor:pointer;box-shadow:0 1px 6px #0006}
@@ -578,6 +585,21 @@ function abrirAgenda(client,teste,painel){
    `;
    area.append(estilo);
    const tabelaVideos='inova_merchan_videos';
+   const apresentacao=['APRESENTAÇÃO',null];
+   async function arquivoSlide([titulo,arquivo],signal){
+    if(arquivo){
+     const resposta=await fetch('inova-fachada/merchan/'+arquivo,{signal});
+     if(!resposta.ok)throw Error();
+     const blob=await resposta.blob();
+     if(!blob.size||!blob.type.startsWith('image/'))throw Error();
+     return new File([blob],titulo+'.webp',{type:'image/webp'});
+    }
+        const {data,error} = await window.itopAuthClient.from('inova_merchan_apresentacao').select('parte,conteudo').gte('parte',0).order('parte');
+        if (error || data?.length!==32 || data.some((p,i)=>p.parte!==i)) throw Error();
+        const pdf = new Blob(data.map(p=>Uint8Array.from(atob(p.conteudo),c=>c.charCodeAt(0))),{type:'application/pdf'});
+        if (pdf.size!==11489452) throw Error();
+    return new File([pdf],titulo+'.pdf',{type:'application/pdf'});
+   }
    async function arquivoFilme([titulo,idVideo,,bytes],signal){
     let blob;
     if(bytes){
@@ -639,35 +661,40 @@ function abrirAgenda(client,teste,painel){
     fim.setUint16(10,files.length,true);
     fim.setUint32(12,tamanho,true);
     fim.setUint32(16,offset,true);
-    return new File([...partes,...indice,fim],'Videos Inova.zip',{type:'application/zip'});
+    return new File([...partes,...indice,fim],(tipo==='slides'?'Slides':'Videos')+' Inova.zip',{type:'application/zip'});
    }
    const barra=document.createElement('div');
    barra.className='filme-acoes';
    barra.innerHTML='<button type="button">Baixar</button><button type="button">WhatsApp</button><small role="status"></small>';
+   barra.hidden=true;
    botoes[1].after(barra);
    const [baixar,compartilhar,aviso]=barra.children;
    const marcados=new Set();
-   let prontos,controle;
+   let prontos,controle,tipo;
    function atualizar(ocupado=false){
     baixar.disabled=compartilhar.disabled=ocupado||!marcados.size;
     conteudo.querySelectorAll('.filme-cartao input').forEach(c=>c.disabled=ocupado);
     if(!ocupado){
      prontos=null;
-     aviso.textContent=marcados.size ? marcados.size+(marcados.size===1?' selecionado':' selecionados') : 'Marque os vídeos nas capas';
+     aviso.textContent=marcados.size ? marcados.size+(marcados.size===1?' selecionado':' selecionados') : 'Marque os '+tipo+' nas capas';
     }
    }
    function cartaoFilme(filme,item){
     const cartao=document.createElement('div');
     cartao.className='filme-cartao';
-    cartao.innerHTML='<label><input type="checkbox"></label>';
+    adicionarSelecao(cartao,filme);
+    cartao.prepend(item);
+    return cartao;
+   }
+   function adicionarSelecao(cartao,filme){
+    cartao.classList.add('filme-cartao');
+    cartao.insertAdjacentHTML('beforeend','<label><input type="checkbox"></label>');
     const caixa=cartao.querySelector('input');
     caixa.setAttribute('aria-label','Selecionar '+filme[0]);
     caixa.onchange=()=>{
      if(caixa.checked)marcados.add(filme);else marcados.delete(filme);
      atualizar();
     };
-    cartao.prepend(item);
-    return cartao;
    }
    async function executar(enviar){
     const {signal}=controle=new AbortController();
@@ -679,7 +706,7 @@ function abrirAgenda(client,teste,painel){
       files=[];
       for(const filme of marcados){
        aviso.textContent='Preparando '+(files.length+1)+' de '+marcados.size+'…';
-       files.push(await arquivoFilme(filme,signal));
+       files.push(await (tipo==='slides'?arquivoSlide:arquivoFilme)(filme,signal));
        if(!valido())return;
       }
      }
@@ -703,10 +730,10 @@ function abrirAgenda(client,teste,painel){
       const abrir=document.createElement('a');
       abrir.href='https://wa.me/?text='+encodeURIComponent('Inova Blocos — '+[...marcados].map(f=>f[0]).join(', '));
       abrir.target='_blank';abrir.rel='noopener';abrir.textContent='Abrir WhatsApp';
-      aviso.replaceChildren(files.length>1?'Extraia o ZIP e anexe os vídeos na conversa. ':'Anexe o vídeo baixado na conversa. ',abrir);
+      aviso.replaceChildren(files.length>1?'Extraia o ZIP e anexe os arquivos na conversa. ':'Anexe o arquivo baixado na conversa. ',abrir);
      }else atualizar();
     }catch(e){
-     if(valido())aviso.textContent='Não foi possível preparar os vídeos. Tente novamente.';
+     if(valido())aviso.textContent='Não foi possível preparar os arquivos. Tente novamente.';
     }finally{
      if(valido()){
       baixar.disabled=compartilhar.disabled=false;
@@ -780,7 +807,8 @@ function abrirAgenda(client,teste,painel){
      const videos = indice === 1;
      controle?.abort();
      marcados.clear();
-     barra.hidden=!videos;
+     barra.hidden=false;
+     tipo=videos?"vídeos":"slides";
      atualizar();
      conteudo.classList.toggle('videoteca',videos);
      if(videos){void mostrarFilmes();return;}
@@ -789,12 +817,12 @@ function abrirAgenda(client,teste,painel){
       const midia = '<a href="' + url + '" target="_blank" rel="noopener"><img loading="lazy" src="' + url + '" alt="' + titulo + '"></a>';
       return '<figure>' + midia + '<figcaption>' + titulo + '</figcaption></figure>';
      }).join('');
-     if (!videos) {
+     conteudo.querySelectorAll('figure').forEach((fig,i)=>adicionarSelecao(fig,materiais[indice][i]));
+     {
       const figura = document.createElement('figure');
-      figura.innerHTML = '<button type="button" data-abrir-slide aria-label="Visualizar apresentação" style="background:none;border:none;width:100%;padding:0;cursor:pointer"><img alt="Inova Blocos"></button>'+
-       '<figcaption>APRESENTAÇÃO</figcaption><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+
-       '<button class="inova-controle" type="button" data-abrir-slide>Visualizar PDF</button>'+
-       '<button class="inova-controle" type="button" data-baixar-slide>Baixar</button></div><small role="status"></small>';
+      figura.innerHTML = '<button type="button" data-abrir-slide aria-label="Visualizar apresentação em PDF"><img alt="Inova Blocos"></button>'+
+       '<figcaption>APRESENTAÇÃO</figcaption><small role="status"></small>';
+      adicionarSelecao(figura,apresentacao);
       conteudo.append(figura);
       const tabela = 'inova_merchan_apresentacao';
       const aviso = figura.querySelector('small');
@@ -809,25 +837,17 @@ function abrirAgenda(client,teste,painel){
       figura.addEventListener('click', async e => {
        const acao = e.target.closest('button');
        if (!acao || acao.disabled) return;
-       const baixar = acao.hasAttribute('data-baixar-slide');
-       const aba = baixar ? null : window.open('about:blank','_blank');
-       if (!baixar && !aba) { aviso.textContent='Permita abrir outra aba para visualizar o PDF.'; return; }
+       const aba = window.open('about:blank','_blank');
+       if (!aba) { aviso.textContent='Permita abrir outra aba para visualizar o PDF.'; return; }
        if (aba) { aba.opener=null; aba.document.body.textContent='Carregando apresentação…'; }
        const controles = figura.querySelectorAll('button');
        controles.forEach(b=>b.disabled=true);
        aviso.textContent='Carregando apresentação…';
        try {
-        const {data,error} = await cliente.from(tabela).select('parte,conteudo').gte('parte',0).order('parte');
-        if (error || data?.length!==32 || data.some((p,i)=>p.parte!==i)) throw Error();
-        const pdf = new Blob(data.map(p=>Uint8Array.from(atob(p.conteudo),c=>c.charCodeAt(0))),{type:'application/pdf'});
-        if (pdf.size!==11489452) throw Error();
+        const pdf=await arquivoSlide(apresentacao);
         const url=URL.createObjectURL(pdf);
         setTimeout(()=>URL.revokeObjectURL(url),120000);
-        if (aba) aba.location.replace(url);
-        else {
-         const link=document.createElement('a');
-         link.href=url;link.download='APRESENTAÇÃO.pdf';link.click();
-        }
+        aba.location.replace(url);
         aviso.textContent='';
        } catch {
         aba?.close();
