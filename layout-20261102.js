@@ -537,6 +537,7 @@ function abrirAgenda(client,teste,painel){
     ],
    ];
    const filmes = [
+    ['Composição dos Blocos','composicao','0:37',5852426],
     ['Facilidade no Assentamento','assentamento','1:34',11410109],
     ['Comparativo de Tamanho','comparativo','0:59',10195025],
     ['Alinhamento e Esquadramento','alinhamento','2:27',15263687],
