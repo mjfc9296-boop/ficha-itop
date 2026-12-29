@@ -136,6 +136,46 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
    campo('Observações','<textarea name="obs" rows="3" maxlength="2000"></textarea>')+
    '<div class="inova-compras-nav">'+botao('Cancelar','data-cancelar')+'<button class="inova-controle" type="submit">Salvar cadastro</button></div><p data-mensagem role="status"></p></form>';
   const f=destino.querySelector('form'), msg=f.querySelector('[data-mensagem]'), enviar=f.querySelector('[type=submit]');
+  const avisoDuplicado=document.createElement('p');
+  avisoDuplicado.setAttribute('role','alert');
+  avisoDuplicado.style.cssText='color:#9b241a;font-weight:600;margin:0';
+  f.querySelector('[data-contatos]').closest('fieldset').before(avisoDuplicado);
+  const nomeCliente=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
+  const telefoneCliente=v=>String(v||'').replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,'').replace(/^0(?=\d{10,11}$)/,'');
+  const comoLista=v=>Array.isArray(v)?v:[v];
+  let clientes=[];
+  async function carregarClientes(){
+   const lista=[];
+   for(let offset=0;;offset+=200){
+    const {data,error}=await client.from('inova_testes_pessoas').select('dados').eq('papel','cliente').order('linha').range(offset,offset+199);
+    if(error)throw error;
+    lista.push(...data.map(r=>r.dados));
+    if(data.length<200)break;
+   }
+   clientes=lista;
+
+  }
+  function conferirCliente(){
+   avisoDuplicado.textContent='';
+   if(!f.querySelector('[name=papel][value=cliente]').checked)return false;
+   const nome=nomeCliente(f.elements.nome.value);
+   const numeros=new Set([...f.querySelectorAll('[name=telefone],[name=celular]')].map(c=>telefoneCliente(c.value)).filter(Boolean));
+   const base=clientes.concat((teste?.cadastros||[]).filter(r=>r.papel==='cliente').map(r=>r.dados));
+   const porNome=nome && base.find(d=>nomeCliente(d['Nome / razão social'])===nome);
+   const porFone=numeros.size && base.find(d=>[d.Telefone,d['Celular / WhatsApp'],...comoLista(d.Contatos?.telefone),...comoLista(d.Contatos?.celular)].some(t=>numeros.has(telefoneCliente(t))));
+   const encontrado=porNome || porFone;
+   if(!encontrado)return false;
+   avisoDuplicado.textContent='Cliente já cadastrado com este '+(porNome?'nome':'telefone')+' — '+encontrado['Nome / razão social']+(encontrado['Código']?' · '+encontrado['Código']:'')+'. Consulte o cadastro existente.';
+   return true;
+  }
+  f.addEventListener('input',conferirCliente);
+  f.addEventListener('click',e=>{if(e.target.matches('[data-remover-contato]'))conferirCliente();});
+  function iniciarConferencia(){
+   if(f.querySelector('[name=papel][value=cliente]').checked)
+    carregarClientes().then(conferirCliente).catch(()=>{avisoDuplicado.textContent='A conferência de clientes será repetida ao salvar.';});
+  }
+  f.querySelector('[name=papel][value=cliente]').addEventListener('change',iniciarConferencia);
+  iniciarConferencia();
   const dadosBancarios=f.querySelector('[data-dados-bancarios]');
   const papelColaborador=f.querySelector('[name=papel][value=colaborador]');
   papelColaborador.addEventListener('change',()=>{dadosBancarios.hidden=!papelColaborador.checked;});
@@ -202,8 +242,17 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
     'Contatos':{emails,telefone,celular},'Categorias':get('categorias'),'Cidade':get('cidade'),'UF':get('uf').toUpperCase(),
     'CEP':get('cep'),'Logradouro':get('logradouro'),'Número':get('numero'),'Bairro':get('bairro'),'Complemento':get('complemento'),'Observações':get('obs')};
    if(papeis.includes('colaborador'))ficha['Dados bancários']={pix:get('pix'),banco:get('banco'),agencia:get('agencia'),conta:get('conta'),tipo:get('tipo_conta')};
-   enviar.disabled=true;msg.textContent='Salvando…';
+   enviar.disabled=true;f.inert=true;msg.textContent='Salvando…';
    try{
+    if(papeis.includes('cliente')){
+     await carregarClientes();
+     if(!f.isConnected || !isCurrent())return;
+     if(conferirCliente()){
+      msg.textContent=avisoDuplicado.textContent;
+      avisoDuplicado.scrollIntoView({block:'center'});
+      return;
+     }
+    }
     let codigo;
     if(teste){
      teste.cadastros ??= [];
@@ -220,7 +269,7 @@ export function mountInovaAreas(panel, area, client, isCurrent, teste, rascunho)
     }
     if(isCurrent() && f.isConnected)voltar(codigo+(teste?' criado em Teste.':' cadastrado.'));
    }catch{msg.textContent='Não foi possível salvar o cadastro. Confira os campos e tente novamente.';}
-   finally{enviar.disabled=false;}
+   finally{f.inert=false;enviar.disabled=false;}
   });
  }
  function menusCadastros(){
