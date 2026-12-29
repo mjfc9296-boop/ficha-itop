@@ -535,21 +535,104 @@ function abrirAgenda(client,teste,painel){
      ['Folheto Inova', 'folheto-inova.webp'],
      ['Comparativo de custo', 'comparativo-de-custo.webp']
     ],
-    [
-     ['Economia', 'economia.mp4'],
-     ['Tratamento com tela de vidro', 'tratamento-com-tela-de-vidro.mp4']
-    ]
    ];
+   const filmes = [
+    ['Fiadas','fiadas','0:29',4429487],
+    ['Vigas aéreas','vigas','0:34',5775750],
+    ['Vigas aéreas 2','vigas2','0:31',5361366],
+    ['Economia','economia','2:50'],
+    ['Tratamento com tela de vidro','tratamento-com-tela-de-vidro','2:59']
+   ];
+   const estilo = document.createElement('style');
+   estilo.textContent = `
+    #inova-merchan-conteudo.videoteca{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:20px 16px;align-items:start;max-width:1330px;margin:18px auto}
+    #inova-merchan-conteudo .filme{display:grid;gap:10px;width:100%;min-width:0;padding:0!important;background:none!important;color:#124d45!important;-webkit-text-fill-color:#124d45!important;border:none!important;box-shadow:none!important;text-align:left;font:600 16px/1.3 system-ui;cursor:pointer}
+    #inova-merchan-conteudo .cartaz{position:relative;display:block;aspect-ratio:9/16;overflow:hidden;background:#162b2b;border-radius:12px;box-shadow:0 4px 12px #092f302b}
+    #inova-merchan-conteudo .cartaz img{height:100%;max-height:none;object-fit:cover}
+    #inova-merchan-conteudo .cartaz:after{content:"";position:absolute;inset:60% 0 0;background:linear-gradient(transparent,#06151dbc)}
+    #inova-merchan-conteudo .cartaz svg{width:36px;position:absolute;bottom:12px;left:12px;z-index:1;transition:transform .15s}
+    #inova-merchan-conteudo .filme:is(:hover,:focus-visible) svg{transform:scale(1.14)}
+    #inova-merchan-conteudo .cartaz small{position:absolute;bottom:13px;right:12px;z-index:1;color:white;-webkit-text-fill-color:white;font:600 13px system-ui}
+    #inova-blocos dialog.inova-cinema{position:fixed;inset:0;margin:auto;padding:0;max-width:96vw;max-height:96dvh;width:fit-content;border:0;background:#101719;color:white;border-radius:14px}
+    #inova-blocos dialog.inova-cinema::backdrop{background:#04090bec}
+    #inova-blocos .inova-cinema header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 14px;color:white}
+    #inova-blocos .inova-cinema video{display:block;width:min(94vw,46.125dvh);height:min(167.11vw,82dvh);object-fit:contain;background:black}
+    #inova-blocos .inova-cinema video.horizontal{width:min(94vw,145.77dvh);height:min(52.875vw,82dvh)}
+    #inova-blocos .inova-cinema [role=status]:not(:empty){display:block;padding:12px;max-width:88vw}
+    @media(max-width:580px){#inova-merchan-conteudo.videoteca{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}#inova-merchan-conteudo .filme{font-size:14px}}
+   `;
+   area.append(estilo);
+   const tabelaVideos='inova_merchan_videos';
+   async function reproduzir([titulo,idVideo,,bytes]){
+    const janela=document.createElement('dialog');
+    janela.className='inova-cinema';
+    janela.setAttribute('aria-label',titulo);
+    janela.innerHTML='<header><strong></strong><button type="button" class="inova-controle" autofocus>Fechar</button></header><span role="status">Carregando vídeo…</span><video controls playsinline></video>';
+    const player=janela.querySelector('video'),aviso=janela.querySelector('span');
+    janela.querySelector('strong').textContent=titulo;
+    const abortar=new AbortController();
+    let url;
+    janela.querySelector('button').onclick=()=>janela.close();
+    janela.onclose=()=>{
+     abortar.abort();
+     player.pause();player.removeAttribute('src');player.load();
+     if(url)URL.revokeObjectURL(url);
+     janela.remove();
+    };
+    area.append(janela);
+    janela.showModal();
+    player.onloadedmetadata=()=>{
+     player.classList.toggle('horizontal',player.videoWidth>player.videoHeight);
+     aviso.textContent='';
+    };
+    player.onerror=()=>{aviso.textContent='Não foi possível reproduzir o vídeo. Feche e tente novamente.';};
+    try{
+     if(bytes){
+      const {data,error}=await window.itopAuthClient.from(tabelaVideos).select('parte,conteudo')
+       .eq('video',idVideo).gte('parte',0).order('parte').abortSignal(abortar.signal);
+      if(!janela.open || !janela.isConnected)return;
+      if(error || !data?.length || data.some((p,i)=>p.parte!==i))throw Error();
+      const blob=new Blob(data.map(p=>Uint8Array.from(atob(p.conteudo),c=>c.charCodeAt(0))),{type:'video/mp4'});
+      if(blob.size!==bytes)throw Error();
+      url=URL.createObjectURL(blob);
+     }
+     player.src=url || 'inova-fachada/merchan/'+idVideo+'.mp4';
+     await player.play();
+    }catch(e){
+     if(janela.open)aviso.textContent=e.name==='NotAllowedError'?'Toque em reproduzir.':'Não foi possível carregar o vídeo. Confira sua conexão e tente novamente.';
+    }
+   }
+   async function mostrarFilmes(){
+    conteudo.replaceChildren();
+    const capas=new Map();
+    for(const filme of filmes){
+     const [titulo,slug,tempo]=filme;
+     const item=document.createElement('button');
+     item.type='button';item.className='filme';
+     item.setAttribute('aria-label','Assistir '+titulo);
+     item.innerHTML='<span class="cartaz"><img alt=""><svg aria-hidden="true" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="white"/><path d="M16 11L30 20L16 29Z" fill="#005648"/></svg><small>'+tempo+'</small></span><span>'+titulo+'</span>';
+     item.onclick=()=>reproduzir(filme);
+     capas.set(slug,item.querySelector('img'));
+     conteudo.append(item);
+    }
+    try{
+     const {data,error}=await window.itopAuthClient.from(tabelaVideos).select('video,conteudo').eq('parte',-1);
+     if(error)throw error;
+     for(const {video,conteudo:imagem} of data)if(capas.has(video))capas.get(video).src='data:image/webp;base64,'+imagem;
+    }catch{
+     if(conteudo.querySelector('.filme'))conteudo.append('Capas indisponíveis. Reabra Vídeos Úteis para tentar novamente.');
+    }
+   }
    botoes.forEach((botao, indice) => {
     botao.addEventListener('click', () => {
      if (botao.getAttribute('aria-pressed') === 'true') return;
      botoes.forEach(item => item.setAttribute('aria-pressed', String(item === botao)));
      const videos = indice === 1;
+     conteudo.classList.toggle('videoteca',videos);
+     if(videos){void mostrarFilmes();return;}
      conteudo.innerHTML = materiais[indice].map(([titulo, arquivo]) => {
       const url = 'inova-fachada/merchan/' + arquivo;
-      const midia = videos
-       ? '<video controls playsinline preload="none" aria-label="' + titulo + '" src="' + url + '"></video>'
-       : '<a href="' + url + '" target="_blank" rel="noopener"><img loading="lazy" src="' + url + '" alt="' + titulo + '"></a>';
+      const midia = '<a href="' + url + '" target="_blank" rel="noopener"><img loading="lazy" src="' + url + '" alt="' + titulo + '"></a>';
       return '<figure>' + midia + '<figcaption>' + titulo + '</figcaption></figure>';
      }).join('');
      if (!videos) {
