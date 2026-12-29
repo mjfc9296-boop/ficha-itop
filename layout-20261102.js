@@ -537,6 +537,9 @@ function abrirAgenda(client,teste,painel){
     ],
    ];
    const filmes = [
+    ['Polimento','polimento','0:49',8424423],
+    ['Lavagem','lavagem','1:42',12396271],
+    ['Início da Obra','inicio','2:00',12546026],
     ['Cortes para Caixa de Luz','cortes','0:43',7349240],
     ['Kitnet','kitnet','0:48',8181612],
     ['Composição dos Blocos','composicao','0:37',5852426],
