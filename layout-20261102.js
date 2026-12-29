@@ -1188,6 +1188,48 @@ document.addEventListener('DOMContentLoaded', () => {
         <a class="training-download" href="${portfolio}" download>Baixar</a>
       </div>`;
     moduleHeading.replaceWith(card);
+    const manual = card.cloneNode(true);
+    const titulo = 'Manual Smart Alarm Monitorada';
+    manual.querySelector('h3').textContent = titulo;
+    manual.querySelector('img').alt = titulo;
+    manual.querySelector('.training-cover').setAttribute('aria-label', 'Visualizar ' + titulo);
+    manual.style.marginTop = '12px';
+    for (const link of manual.querySelectorAll('a')) {
+      const baixar = link.hasAttribute('download');
+      link.href = '#manual-smart-alarm';
+      link.removeAttribute('download');
+      link.addEventListener('click', async event => {
+        event.preventDefault();
+        const aba = baixar ? null : window.open('about:blank', '_blank');
+        if (!baixar && !aba) return alert('Permita abrir uma nova aba para visualizar o manual.');
+        if (aba) {
+          aba.opener = null;
+          aba.document.title = titulo;
+          aba.document.body.textContent = 'Carregando manual…';
+        }
+        try {
+          const {data, error} = await window.itopAuthClient.from('itop_manual_smart_alarm')
+            .select('parte,conteudo').order('parte');
+          if (error || !data?.length) throw Error();
+          const binario = atob(data.map(p => p.conteudo).join(''));
+          if (!binario.startsWith('%PDF-') || !binario.trimEnd().endsWith('%%EOF')) throw Error();
+          const pdf = new Blob([Uint8Array.from(binario, c => c.charCodeAt(0))], {type:'application/pdf'});
+          const url = URL.createObjectURL(pdf);
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          if (aba) aba.location.replace(url);
+          else {
+            const arquivo = document.createElement('a');
+            arquivo.href = url;
+            arquivo.download = titulo + '.pdf';
+            arquivo.click();
+          }
+        } catch {
+          aba?.close();
+          alert('Não foi possível abrir o manual. Confira sua conexão e seu acesso ao setor comercial.');
+        }
+      });
+    }
+    card.after(manual);
     moduleActions.remove();
   }
   const security = document.getElementById('portaria-seguranca');
