@@ -552,6 +552,52 @@ function abrirAgenda(client,teste,painel){
        : '<a href="' + url + '" target="_blank" rel="noopener"><img loading="lazy" src="' + url + '" alt="' + titulo + '"></a>';
       return '<figure>' + midia + '<figcaption>' + titulo + '</figcaption></figure>';
      }).join('');
+     if (!videos) {
+      const figura = document.createElement('figure');
+      figura.innerHTML = '<button type="button" data-abrir-slide aria-label="Visualizar apresentação" style="background:none;border:none;width:100%;padding:0;cursor:pointer"><img alt="Inova Blocos"></button>'+
+       '<figcaption>APRESENTAÇÃO</figcaption><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+
+       '<button class="inova-controle" type="button" data-abrir-slide>Visualizar PDF</button>'+
+       '<button class="inova-controle" type="button" data-baixar-slide>Baixar</button></div><small role="status"></small>';
+      conteudo.append(figura);
+      const tabela = 'inova_merchan_apresentacao';
+      const aviso = figura.querySelector('small');
+      const cliente = window.itopAuthClient;
+      async function capa() {
+       try {
+        const {data} = await cliente.from(tabela).select('conteudo').eq('parte',-1).single();
+        if (data) figura.querySelector('img').src = 'data:image/jpeg;base64,' + data.conteudo;
+       } catch { figura.querySelector('img').hidden = true; }
+      }
+      void capa();
+      figura.addEventListener('click', async e => {
+       const acao = e.target.closest('button');
+       if (!acao || acao.disabled) return;
+       const baixar = acao.hasAttribute('data-baixar-slide');
+       const aba = baixar ? null : window.open('about:blank','_blank');
+       if (!baixar && !aba) { aviso.textContent='Permita abrir outra aba para visualizar o PDF.'; return; }
+       if (aba) { aba.opener=null; aba.document.body.textContent='Carregando apresentação…'; }
+       const controles = figura.querySelectorAll('button');
+       controles.forEach(b=>b.disabled=true);
+       aviso.textContent='Carregando apresentação…';
+       try {
+        const {data,error} = await cliente.from(tabela).select('parte,conteudo').gte('parte',0).order('parte');
+        if (error || data?.length!==32 || data.some((p,i)=>p.parte!==i)) throw Error();
+        const pdf = new Blob(data.map(p=>Uint8Array.from(atob(p.conteudo),c=>c.charCodeAt(0))),{type:'application/pdf'});
+        if (pdf.size!==11489452) throw Error();
+        const url=URL.createObjectURL(pdf);
+        setTimeout(()=>URL.revokeObjectURL(url),120000);
+        if (aba) aba.location.replace(url);
+        else {
+         const link=document.createElement('a');
+         link.href=url;link.download='APRESENTAÇÃO.pdf';link.click();
+        }
+        aviso.textContent='';
+       } catch {
+        aba?.close();
+        aviso.textContent='Não foi possível carregar a apresentação. Confira a conexão e tente novamente.';
+       } finally { controles.forEach(b=>b.disabled=false); }
+      });
+     }
     });
    });
    empty.hidden = true;
