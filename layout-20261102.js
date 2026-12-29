@@ -537,6 +537,7 @@ function abrirAgenda(client,teste,painel){
     ],
    ];
    const filmes = [
+    ['Facilidade no Assentamento','assentamento','1:34',11410109],
     ['Comparativo de Tamanho','comparativo','0:59',10195025],
     ['Alinhamento e Esquadramento','alinhamento','2:27',15263687],
     ['Paredes Prontas','paredes','0:45',7776346],
