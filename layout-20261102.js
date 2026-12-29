@@ -549,11 +549,14 @@ function abrirAgenda(client,teste,painel){
     #inova-merchan-conteudo.videoteca{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 16px;align-items:start;max-width:1330px;margin:18px auto}
     #inova-merchan-conteudo .filme-cartao{display:grid;min-width:0;gap:8px;align-content:start}
     #inova-merchan-conteudo .filme-cartao .filme>span:last-child{min-height:2.6em}
-    #inova-merchan-conteudo .filme-acoes{display:grid;grid-template-columns:1fr 1.4fr;gap:5px}
-    #inova-merchan-conteudo .filme-acoes button{background:#543398!important;color:white!important;-webkit-text-fill-color:white!important;box-shadow:none!important;border:none!important;border-radius:8px!important;font:600 13px system-ui!important;padding:8px 2px!important;cursor:pointer;min-height:38px}
-    #inova-merchan-conteudo .filme-acoes button:last-child{background:#08764d!important}
-    #inova-merchan-conteudo .filme-acoes button:hover{filter:brightness(1.15)}
-    @media(max-width:450px){#inova-merchan-conteudo .filme-acoes{grid-template-columns:1fr}}
+    #inova-merchan-conteudo .filme-cartao{position:relative}
+    #inova-merchan-conteudo .filme-cartao label{position:absolute;top:0;right:0;z-index:2;padding:11px;cursor:pointer}
+    #inova-merchan-conteudo .filme-cartao input{appearance:auto!important;width:21px!important;height:21px!important;min-height:21px!important;margin:0;accent-color:#6736bf;cursor:pointer;box-shadow:0 1px 6px #0006}
+    #inova-merchan-conteudo .filme-cartao:has(:checked) .cartaz{outline:3px solid #7340cc}
+    #inova-blocos .filme-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+    #inova-blocos .filme-acoes button{background:#543398!important;color:white!important;-webkit-text-fill-color:white!important;border:none!important;border-radius:9px!important;padding:8px 22px!important;min-height:42px;cursor:pointer}
+    #inova-blocos .filme-acoes button:last-of-type{background:#08764d!important}
+    #inova-blocos .filme-acoes button:disabled{cursor:default}
     #inova-merchan-conteudo .filme{display:grid;gap:10px;width:100%;min-width:0;padding:0!important;background:none!important;color:#124d45!important;-webkit-text-fill-color:#124d45!important;border:none!important;box-shadow:none!important;text-align:left;font:600 16px/1.3 system-ui;cursor:pointer}
     #inova-merchan-conteudo .cartaz{position:relative;display:block;aspect-ratio:9/16;overflow:hidden;background:#162b2b;border-radius:12px;box-shadow:0 4px 12px #092f302b}
     #inova-merchan-conteudo .cartaz img{height:100%;max-height:none;object-fit:cover}
@@ -595,55 +598,121 @@ function abrirAgenda(client,teste,painel){
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),60000);
    }
+   // ZIP sem recompressão para baixar vários MP4 em uma única operação.
+   async function pacote(files){
+    if(files.length===1)return files[0];
+    const tabela=Uint32Array.from({length:256},(_,c)=>{
+     for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);
+     return c;
+    });
+    const partes=[],indice=[];
+    let offset=0,tamanho=0;
+    for(const file of files){
+     let crc=-1;
+     for(const b of new Uint8Array(await file.arrayBuffer()))crc=tabela[(crc^b)&255]^(crc>>>8);
+     const nome=new TextEncoder().encode(file.name);
+     const h=new DataView(new ArrayBuffer(30));
+     h.setUint32(0,0x04034b50,true);
+     h.setUint16(4,20,true);
+     h.setUint16(6,2048,true);
+     h.setUint16(12,33,true);
+     h.setUint32(14,~crc,true);
+     h.setUint32(18,file.size,true);
+     h.setUint32(22,file.size,true);
+     h.setUint16(26,nome.length,true);
+     const d=new DataView(new ArrayBuffer(46));
+     d.setUint32(0,0x02014b50,true);
+     d.setUint16(4,20,true);
+     new Uint8Array(d.buffer,6).set(new Uint8Array(h.buffer,4));
+     d.setUint32(42,offset,true);
+     partes.push(h,nome,file);
+     indice.push(d,nome);
+     offset+=30+nome.length+file.size;
+     tamanho+=46+nome.length;
+    }
+    const fim=new DataView(new ArrayBuffer(22));
+    fim.setUint32(0,0x06054b50,true);
+    fim.setUint16(8,files.length,true);
+    fim.setUint16(10,files.length,true);
+    fim.setUint32(12,tamanho,true);
+    fim.setUint32(16,offset,true);
+    return new File([...partes,...indice,fim],'Videos Inova.zip',{type:'application/zip'});
+   }
+   const barra=document.createElement('div');
+   barra.className='filme-acoes';
+   barra.innerHTML='<button type="button">Baixar</button><button type="button">WhatsApp</button><small role="status"></small>';
+   botoes[1].after(barra);
+   const [baixar,compartilhar,aviso]=barra.children;
+   const marcados=new Set();
+   let prontos,controle;
+   function atualizar(ocupado=false){
+    baixar.disabled=compartilhar.disabled=ocupado||!marcados.size;
+    conteudo.querySelectorAll('.filme-cartao input').forEach(c=>c.disabled=ocupado);
+    if(!ocupado){
+     prontos=null;
+     aviso.textContent=marcados.size ? marcados.size+(marcados.size===1?' selecionado':' selecionados') : 'Marque os vídeos nas capas';
+    }
+   }
    function cartaoFilme(filme,item){
     const cartao=document.createElement('div');
     cartao.className='filme-cartao';
-    cartao.innerHTML='<div class="filme-acoes"><button type="button">Baixar</button><button type="button">WhatsApp</button></div><small role="status"></small>';
+    cartao.innerHTML='<label><input type="checkbox"></label>';
+    const caixa=cartao.querySelector('input');
+    caixa.setAttribute('aria-label','Selecionar '+filme[0]);
+    caixa.onchange=()=>{
+     if(caixa.checked)marcados.add(filme);else marcados.delete(filme);
+     atualizar();
+    };
     cartao.prepend(item);
-    const [baixar,compartilhar]=cartao.querySelectorAll('.filme-acoes button');
-    const aviso=cartao.querySelector('small[role]');
-    baixar.setAttribute('aria-label','Baixar '+filme[0]);
-    compartilhar.setAttribute('aria-label','Compartilhar '+filme[0]+' no WhatsApp');
-    let pronto;
-    function alternativa(arquivo){
-     baixarFilme(arquivo);
-     const abrir=document.createElement('a');
-     abrir.href='https://wa.me/?text='+encodeURIComponent('Inova Blocos — '+filme[0]);
-     abrir.target='_blank';abrir.rel='noopener';abrir.textContent='Abrir WhatsApp';
-     aviso.replaceChildren('Anexe o vídeo baixado à conversa. ',abrir);
-    }
-    async function executar(enviar){
-     baixar.disabled=compartilhar.disabled=true;
-     aviso.textContent='Preparando vídeo…';
-     let arquivo=pronto;
-     try{
-      if(!arquivo)arquivo=await arquivoFilme(filme,new AbortController().signal);
-      if(!cartao.isConnected)return;
-      aviso.textContent='';
-      if(!enviar){baixarFilme(arquivo);return;}
-      const dados={files:[arquivo]};
-      if(!navigator.share || !navigator.canShare?.(dados)){alternativa(arquivo);return;}
-      if(!pronto && navigator.userActivation?.isActive===false){
-       pronto=arquivo;
-       aviso.textContent='Vídeo pronto. Toque de novo em WhatsApp e escolha o aplicativo.';
-       return;
-      }
-      aviso.textContent='Escolha WhatsApp no menu de compartilhamento.';
-      await navigator.share(dados);
-      aviso.textContent='';
-     }catch(e){
-      if(e.name==='AbortError')aviso.textContent='';
-      else if(enviar && arquivo)alternativa(arquivo);
-      else aviso.textContent='Não foi possível carregar o arquivo. Tente novamente.';
-     }finally{
-      if(pronto && !aviso.textContent.startsWith('Vídeo pronto'))pronto=null;
-      baixar.disabled=compartilhar.disabled=false;
-     }
-    }
-    baixar.onclick=()=>executar(false);
-    compartilhar.onclick=()=>executar(true);
     return cartao;
    }
+   async function executar(enviar){
+    const {signal}=controle=new AbortController();
+    const valido=()=>!signal.aborted&&barra.isConnected;
+    atualizar(true);
+    let files=prontos;
+    try{
+     if(!files){
+      files=[];
+      for(const filme of marcados){
+       aviso.textContent='Preparando '+(files.length+1)+' de '+marcados.size+'…';
+       files.push(await arquivoFilme(filme,signal));
+       if(!valido())return;
+      }
+     }
+     prontos=null;
+     if(enviar && navigator.share && navigator.canShare?.({files})){
+      if(navigator.userActivation?.isActive===false){
+       prontos=files;
+       aviso.textContent='Tudo pronto. Toque de novo em WhatsApp.';
+       return;
+      }
+      try{
+       await navigator.share({files});
+       if(valido())atualizar();
+       return;
+      }catch(e){if(e.name==='AbortError'||!valido())return;}
+     }
+     const arquivo=await pacote(files);
+     if(!valido())return;
+     baixarFilme(arquivo);
+     if(enviar){
+      const abrir=document.createElement('a');
+      abrir.href='https://wa.me/?text='+encodeURIComponent('Inova Blocos — '+[...marcados].map(f=>f[0]).join(', '));
+      abrir.target='_blank';abrir.rel='noopener';abrir.textContent='Abrir WhatsApp';
+      aviso.replaceChildren(files.length>1?'Extraia o ZIP e anexe os vídeos na conversa. ':'Anexe o vídeo baixado na conversa. ',abrir);
+     }else atualizar();
+    }catch(e){
+     if(valido())aviso.textContent='Não foi possível preparar os vídeos. Tente novamente.';
+    }finally{
+     if(valido()){
+      baixar.disabled=compartilhar.disabled=false;
+      conteudo.querySelectorAll('.filme-cartao input').forEach(c=>c.disabled=false);
+     }
+    }
+   }
+   baixar.onclick=()=>executar(false);
+   compartilhar.onclick=()=>executar(true);
    async function reproduzir(filme){
     const [titulo,idVideo,,bytes]=filme;
     const janela=document.createElement('dialog');
@@ -706,6 +775,10 @@ function abrirAgenda(client,teste,painel){
      if (botao.getAttribute('aria-pressed') === 'true') return;
      botoes.forEach(item => item.setAttribute('aria-pressed', String(item === botao)));
      const videos = indice === 1;
+     controle?.abort();
+     marcados.clear();
+     barra.hidden=!videos;
+     atualizar();
      conteudo.classList.toggle('videoteca',videos);
      if(videos){void mostrarFilmes();return;}
      conteudo.innerHTML = materiais[indice].map(([titulo, arquivo]) => {
