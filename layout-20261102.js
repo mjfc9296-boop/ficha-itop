@@ -537,6 +537,7 @@ function abrirAgenda(client,teste,painel){
     ],
    ];
    const filmes = [
+    ['Cortes para Caixa de Luz','cortes','0:43',7349240],
     ['Kitnet','kitnet','0:48',8181612],
     ['Composição dos Blocos','composicao','0:37',5852426],
     ['Facilidade no Assentamento','assentamento','1:34',11410109],
